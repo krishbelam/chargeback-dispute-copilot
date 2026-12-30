@@ -1,0 +1,2 @@
+# Only for EMBEDDING_PROVIDER=sentence-transformers. This pulls in PyTorch.
+sentence-transformers>=6.3,<7

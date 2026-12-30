@@ -1,0 +1,83 @@
+x-app: &app
+  image: chargeback-dispute-copilot:local
+  build: .
+  env_file: .env
+  environment: &app-env
+    DATABASE_URL: postgresql://copilot:copilot@postgres:5432/copilot
+    REDIS_URL: redis://redis:6379/0
+    MCP_URL: http://mcp:8001/mcp
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: copilot
+      POSTGRES_PASSWORD: copilot # local only: the port is not published
+      POSTGRES_DB: copilot
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      # -h: the first-start init server listens only on the socket and must not count.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "copilot"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  setup:
+    <<: *app
+    command: ["sh", "-c", "python -m copilot.db && python -m copilot.seed"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  mcp:
+    <<: *app
+    command: ["uvicorn", "copilot.mcp_server:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    healthcheck: &health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/healthz', timeout=3)"]
+      interval: 5s
+      start_period: 20s
+
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      mcp: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
+
+  jaeger:
+    image: jaegertracing/jaeger:latest
+    profiles: [observability]
+    ports: ["127.0.0.1:16686:16686"]
+
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: [observability]
+    volumes: ["./deploy/prometheus:/etc/prometheus:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+
+  grafana:
+    image: grafana/grafana:latest
+    profiles: [observability]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true" # local only: bound to 127.0.0.1
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes: ["./deploy/grafana/provisioning:/etc/grafana/provisioning:ro"]
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  postgres-data:

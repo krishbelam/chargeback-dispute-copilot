@@ -1,0 +1,159 @@
+# Needs: PostgreSQL with pgvector, Redis, and a Secret named dispute-copilot-secrets that holds
+# DATABASE_URL, REDIS_URL, MCP_SHARED_SECRET, API_KEYS and ANTHROPIC_API_KEY.
+# Titan embeddings use the pod's AWS identity (IRSA or EKS Pod Identity), not stored keys.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: dispute-copilot-config }
+data:
+  ENVIRONMENT: production
+  LLM_PROVIDER: anthropic
+  LLM_MODEL: claude-opus-5-6
+  EMBEDDING_PROVIDER: titan
+  AWS_REGION: us-east-1
+  MCP_URL: http://dispute-copilot-mcp:8001/mcp
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: dispute-copilot }
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: dispute-copilot-migrate }
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: dispute-copilot
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: migrate
+          image: ghcr.io/krishbelam/chargeback-dispute-copilot:1.0.0
+          command: ["sh", "-c", "python -m copilot.db && python -m copilot.retrieval"]
+          envFrom:
+            - configMapRef: { name: dispute-copilot-config }
+            - secretRef: { name: dispute-copilot-secrets }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: dispute-copilot-mcp }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: dispute-copilot-mcp } }
+  template:
+    metadata: { labels: { app: dispute-copilot-mcp } }
+    spec:
+      serviceAccountName: dispute-copilot
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mcp
+          image: ghcr.io/krishbelam/chargeback-dispute-copilot:1.0.0
+          command: ["uvicorn", "copilot.mcp_server:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001"]
+          ports: [{ containerPort: 8001 }]
+          envFrom:
+            - configMapRef: { name: dispute-copilot-config }
+            - secretRef: { name: dispute-copilot-secrets }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 384Mi }
+            limits: { memory: 768Mi }
+          readinessProbe: { httpGet: { path: /healthz, port: 8001 }, periodSeconds: 10 }
+          livenessProbe: { tcpSocket: { port: 8001 }, periodSeconds: 20 }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: dispute-copilot-mcp }
+spec:
+  selector: { app: dispute-copilot-mcp }
+  ports: [{ port: 8001 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: dispute-copilot-api }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: dispute-copilot-api } }
+  template:
+    metadata:
+      labels: { app: dispute-copilot-api }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8000" }
+    spec:
+      serviceAccountName: dispute-copilot
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          image: ghcr.io/krishbelam/chargeback-dispute-copilot:1.0.0
+          ports: [{ containerPort: 8000 }]
+          envFrom:
+            - configMapRef: { name: dispute-copilot-config }
+            - secretRef: { name: dispute-copilot-secrets }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          # Liveness has no dependencies: a database outage must not restart healthy pods.
+          livenessProbe: { httpGet: { path: /healthz, port: 8000 }, periodSeconds: 20 }
+          readinessProbe: { httpGet: { path: /readyz, port: 8000 }, periodSeconds: 10, timeoutSeconds: 4 }
+          startupProbe: { httpGet: { path: /healthz, port: 8000 }, failureThreshold: 30, periodSeconds: 3 }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: dispute-copilot-api }
+spec:
+  selector: { app: dispute-copilot-api }
+  ports: [{ port: 80, targetPort: 8000 }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: dispute-copilot-api }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: dispute-copilot-api }
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: dispute-copilot-api }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: dispute-copilot-api } }
+---
+# Only the API may call the MCP server.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: dispute-copilot-mcp }
+spec:
+  podSelector: { matchLabels: { app: dispute-copilot-mcp } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: dispute-copilot-api } } }]
+      ports: [{ port: 8001 }]

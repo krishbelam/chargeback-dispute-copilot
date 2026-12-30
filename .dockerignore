@@ -1,0 +1,6 @@
+*
+!src
+!migrations
+!playbooks
+!requirements.lock
+**/__pycache__

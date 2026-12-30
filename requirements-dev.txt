@@ -1,0 +1,9 @@
+-r requirements.txt
+ragas>=0.4.4,<0.5       # LLM-judged evaluation
+pytest>=9
+pytest-asyncio>=1.5
+pytest-cov>=7
+httpx>=0.28
+fpdf2>=2.8             # makes the sample PDFs
+ruff==0.17.8
+mypy==2.5.0

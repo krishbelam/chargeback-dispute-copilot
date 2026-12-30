@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chargeback-dispute-copilot"
+description = "Agentic chargeback workflow: LangGraph, MCP, RAG, a deterministic verifier and two-person approval"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.15"
+dynamic = ["version", "dependencies"]
+
+[tool.setuptools.dynamic]
+version = { attr = "copilot.__version__" }
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "-ra --strict-markers"
+markers = ["integration: needs PostgreSQL with pgvector and Redis"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+"src/copilot/config.py" = ["S105"]
+"src/copilot/seed.py" = ["S311"]
+"src/copilot/telemetry.py" = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+packages = ["copilot"]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["boto3.*", "botocore.*", "sentence_transformers.*", "pgvector.*", "langchain_litellm.*"]
+ignore_missing_imports = true

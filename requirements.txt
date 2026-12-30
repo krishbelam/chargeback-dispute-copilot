@@ -1,0 +1,27 @@
+# Direct dependencies. requirements.lock pins the full tree and is what Docker installs.
+langgraph>=1.3.6,<2
+langgraph-checkpoint-postgres>=3.3,<4
+langchain-core>=1.9,<2
+langchain-anthropic>=1.9.3,<2
+langchain-litellm>=0.9,<0.12   # 0.12 needs mcp 2.x
+langchain-mcp-adapters>=0.3.1,<0.4
+mcp>=1.30,<2            # the LangChain adapter does not support mcp 2.x yet
+fastapi>=0.168,<1
+uvicorn[standard]>=0.58,<1
+pydantic>=2.14,<3
+pydantic-settings>=2.16,<3
+psycopg[binary,pool]>=3.3,<4
+pgvector>=0.5,<0.6
+numpy>=2,<3
+redis>=7,<9
+boto3>=1.45,<2          # Amazon Titan embeddings on Bedrock
+pypdf>=6,<7             # reads uploaded PDFs
+python-multipart>=0.0.20  # file uploads
+pyjwt>=2.10,<3
+structlog>=25
+prometheus-client>=0.27,<1
+opentelemetry-sdk>=1.46,<2
+opentelemetry-exporter-otlp-proto-http>=1.46,<2
+opentelemetry-instrumentation-fastapi>=0.67b2,<1
+langfuse>=5.3,<6
+langchain>=1.7,<2       # needed by the Langfuse callback handler

@@ -1,0 +1,15 @@
+groups:
+  - name: copilot
+    rules:
+      - alert: CopilotRunErrors
+        expr: sum(rate(copilot_runs_total{status="error"}[5m])) / sum(rate(copilot_runs_total[5m])) > 0.05
+        for: 10m
+        annotations: { summary: "More than 5 percent of analyses fail" }
+      - alert: CopilotSlowRuns
+        expr: histogram_quantile(0.95, sum by (le) (rate(copilot_run_seconds_bucket[10m]))) > 120
+        for: 10m
+        annotations: { summary: "95th percentile analysis takes more than 2 minutes" }
+      - alert: CopilotToolErrors
+        expr: sum by (tool) (rate(copilot_tool_calls_total{status="error"}[5m])) > 0.2
+        for: 10m
+        annotations: { summary: "Tool {{ $labels.tool }} keeps failing" }
