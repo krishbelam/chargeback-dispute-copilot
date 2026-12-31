@@ -22,8 +22,8 @@ async def seed(settings: Settings) -> None:
     """Replace the synthetic tenants, so dates and deadlines stay current on every run."""
     today = datetime.now(UTC).date()
     pool = make_pool(settings)
-    await pool.open(wait=True)
     try:
+        await pool.open(wait=True)
         async with pool.connection() as conn, conn.transaction():
             for table in ("submissions", "runs", "audit_log", "records", "disputes"):
                 await conn.execute(f"DELETE FROM {table} WHERE tenant = ANY(%s)", (list(TENANTS),))  # noqa: S608

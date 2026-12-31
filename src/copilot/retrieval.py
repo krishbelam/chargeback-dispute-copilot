@@ -131,8 +131,8 @@ async def _main() -> None:
     """Load the playbooks into a migrated database, without any demo data."""
     settings = get_settings()
     pool = make_pool(settings)
-    await pool.open(wait=True)
     try:
+        await pool.open(wait=True)
         log.info("playbooks_ingested", **await ingest(pool, make_embedder(settings), PLAYBOOKS))
     finally:
         await pool.close()

@@ -102,9 +102,11 @@ async def settings(database_url: str) -> AsyncIterator[Settings]:
 @pytest.fixture(scope="session")
 async def pool(settings: Settings) -> AsyncIterator[Pool]:
     pool = make_pool(settings)
-    await pool.open(wait=True)
-    yield pool
-    await pool.close()
+    try:
+        await pool.open(wait=True)
+        yield pool
+    finally:
+        await pool.close()
 
 
 @pytest.fixture(scope="session")

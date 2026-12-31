@@ -76,10 +76,17 @@ class CopilotService:
         )
 
     async def close(self) -> None:
-        await self._pool.close()
-        await self._checkpoint_pool.close()
-        await self._redis.aclose()
-        await asyncio.to_thread(self._tracing.shutdown)
+        """Close every connection, even when one of them fails to close."""
+        results = await asyncio.gather(
+            self._pool.close(),
+            self._checkpoint_pool.close(),
+            self._redis.aclose(),
+            asyncio.to_thread(self._tracing.shutdown),
+            return_exceptions=True,
+        )
+        for result in results:
+            if isinstance(result, BaseException):
+                log.warning("close_failed", error=type(result).__name__)
 
     async def ready(self) -> None:
         async with asyncio.timeout(3), self._pool.connection() as conn:

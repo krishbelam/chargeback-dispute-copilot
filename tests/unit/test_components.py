@@ -12,6 +12,7 @@ from copilot.embeddings import HashEmbedder, TitanEmbedder
 from copilot.llm import case_block, make_llm
 from copilot.retrieval import PLAYBOOKS, chunk_markdown
 from copilot.scenarios import build_cases
+from copilot.service import CopilotService
 from scripts.make_samples import write_pdf
 from tests.conftest import make_settings
 
@@ -90,3 +91,15 @@ async def test_unusable_files_are_rejected(content):
 def test_large_files_are_rejected():
     with pytest.raises(BadDocument, match="5 MB"):
         media_type(b"%PDF-" + b"0" * (5 * 1024 * 1024))
+
+
+async def test_closing_continues_when_one_connection_fails_to_close():
+    service = CopilotService(make_settings())
+
+    class Broken:
+        async def close(self):
+            raise RuntimeError("socket already gone")
+
+    service._pool = Broken()
+    await service.close()
+    assert service._checkpoint_pool.closed, "the other pool must still be closed"
