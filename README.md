@@ -9,6 +9,10 @@ It is built with LangGraph, Claude, MCP, PostgreSQL with pgvector, Redis and Fas
 customers, disputes and playbook rules here are synthetic. The rules are simplified and are not the
 rules of any card network. Sending is simulated: an approved response is stored, not sent to a bank.
 
+**New here?** The [guide](docs/guide.md) explains chargebacks and walks through the design with
+diagrams, and the [runbook](docs/runbook.md) covers running, verifying with Claude, logs and
+troubleshooting. [docs/](docs/README.md) lists everything, including useful outside resources.
+
 ## Why it is more than a prompt
 
 - **The model cannot send anything.** The write tool is never shown to it. The tool server refuses any
@@ -94,6 +98,7 @@ flowchart LR
 ```
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the design, the security model and the trade-offs.
+[docs/guide.md](docs/guide.md) follows one dispute through every component.
 
 ## Results
 
@@ -151,6 +156,8 @@ make eval-judged                                         # 32 held-out cases, wi
 ```
 
 Tune prompts on the development cases only. Run the held-out cases once, at the end, and report those.
+The runbook has the full [steps to verify with Claude](docs/runbook.md#verify-with-claude), including a
+cost estimate.
 
 ## Deploy it
 
@@ -169,6 +176,7 @@ src/copilot/service.py      Access rules, limits, audit
 src/copilot/documents.py    PDF and image reading
 src/copilot/scenarios.py    Synthetic disputes with known answers
 evals/                      Evaluation runner
+docs/                       Guide, runbook and handbook for newcomers
 tests/                      Unit, integration and end-to-end tests
 ```
 

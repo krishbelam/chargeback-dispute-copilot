@@ -31,6 +31,36 @@ flowchart TB
 
 The API and the MCP server use one image but run separately. The MCP server never holds the LLM key.
 
+## One analysis, step by step
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Ana (analyst)
+    participant API as API + service
+    participant R as Redis
+    participant W as Workflow
+    participant L as LLM
+    participant M as MCP server
+    participant P as PostgreSQL
+    A->>API: POST /v1/disputes/DSP-1004/analyze
+    API->>R: rate limit, lock dispute
+    API->>P: new run, audit entry
+    API->>W: start run
+    W->>L: case facts + read-only tool list
+    L-->>W: tools to call
+    W->>M: tool calls + signed token
+    M->>P: this dispute's records
+    M-->>W: records, card numbers masked
+    W->>L: evidence + rules, write a draft
+    W->>W: verify every claim
+    W->>P: checkpoint, pause for review
+    API-->>A: draft, awaiting review
+```
+
+Steps 5 to 9 repeat until the model has enough evidence or reaches the tool-call limit. The
+[guide](docs/guide.md#one-dispute-from-click-to-draft) explains each step.
+
 ## Workflow
 
 ```mermaid
