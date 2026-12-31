@@ -72,6 +72,10 @@ Set `LOG_LEVEL=DEBUG` and `LOG_FORMAT=console` in `.env`, run the `up` command a
 docker compose logs -f api mcp
 ```
 
+`LOG_LEVEL` applies to this app only. Libraries (LiteLLM, the MCP SDK, httpx, psycopg) log warnings
+and errors only, in the same format, with a `logger` field naming the library. Everything goes to
+stdout: Docker, Kubernetes or a log collector stores it, and the app writes no log files.
+
 Logs hold ids, counts, timings and decisions. They never hold SQL values, prompts, letter text, card
 numbers or tokens. Local models are slow, so raise `RUN_TIMEOUT_SECONDS` (default 300) for them.
 

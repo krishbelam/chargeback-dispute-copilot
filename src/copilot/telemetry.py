@@ -34,25 +34,46 @@ REVIEWS = Counter("copilot_reviews_total", "Human review actions", ["action"])
 REDACTIONS = Counter("copilot_redactions_total", "Card numbers and secrets removed", ["source"])
 
 
+# Libraries log through the standard logging module. LOG_LEVEL is for this app's own flow;
+# libraries (LiteLLM, the MCP SDK, httpx, psycopg, ...) report warnings and errors only.
+LIBRARY_LOG_LEVEL = logging.WARNING
+
+
 def configure_logging(level: str, fmt: str = "json") -> None:
     """JSON for log collectors; "console" prints aligned, readable lines for local debugging."""
-    logging.basicConfig(level=level, format="%(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
     renderer: Any = (
         structlog.dev.ConsoleRenderer() if fmt == "console" else structlog.processors.JSONRenderer()
     )
+    shared: list[Any] = [
+        structlog.contextvars.merge_contextvars,
+        _add_trace_id,
+        structlog.processors.add_log_level,
+        structlog.processors.TimeStamper(fmt="iso", utc=True),
+    ]
     structlog.configure(
-        processors=[
-            structlog.contextvars.merge_contextvars,
-            _add_trace_id,
-            structlog.processors.add_log_level,
-            structlog.processors.TimeStamper(fmt="iso", utc=True),
-            structlog.processors.dict_tracebacks,
-            renderer,
-        ],
+        processors=[*shared, structlog.processors.dict_tracebacks, renderer],
         wrapper_class=structlog.make_filtering_bound_logger(logging.getLevelName(level)),
         cache_logger_on_first_use=False,
     )
+    # Library lines get the same format and ids as ours, plus "logger" naming the library.
+    handler = logging.StreamHandler()
+    handler.setFormatter(
+        structlog.stdlib.ProcessorFormatter(
+            foreign_pre_chain=[*shared, structlog.stdlib.add_logger_name],
+            processors=[structlog.stdlib.ProcessorFormatter.remove_processors_meta, renderer],
+        )
+    )
+    root = logging.getLogger()
+    root.handlers = [handler]
+    root.setLevel(LIBRARY_LOG_LEVEL)
+
+
+def adopt_library_loggers(*names: str) -> None:
+    """Some libraries add their own console handler on import; route them through ours."""
+    for name in names:
+        logger = logging.getLogger(name)
+        logger.handlers.clear()
+        logger.propagate = True
 
 
 def _add_trace_id(_: Any, __: str, event: Any) -> Any:

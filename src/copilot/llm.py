@@ -15,14 +15,19 @@ from langchain_core.runnables import Runnable, RunnableLambda
 
 from copilot.config import Settings
 from copilot.domain import CORE_EVIDENCE, Claim, Draft
-from copilot.telemetry import LlmLogger
+from copilot.telemetry import LlmLogger, adopt_library_loggers
 
 
 def make_llm(settings: Settings) -> BaseChatModel:
     if settings.llm_provider == "anthropic":
         return _anthropic(settings)
     if settings.llm_provider == "litellm":
+        import litellm
         from langchain_litellm import ChatLiteLLM
+
+        # LiteLLM print()s help banners on errors; llm_call_failed already reports them.
+        litellm.suppress_debug_info = True
+        adopt_library_loggers("LiteLLM", "LiteLLM Router", "LiteLLM Proxy")
 
         return ChatLiteLLM(
             model=settings.llm_model,

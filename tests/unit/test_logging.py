@@ -1,5 +1,7 @@
 """The flow logs: what each layer records, and what it must never record."""
 
+import json
+import logging
 from uuid import uuid4
 
 import pytest
@@ -10,7 +12,7 @@ from structlog.testing import capture_logs
 
 from copilot.agent.tools import _trace_headers
 from copilot.security import Principal
-from copilot.telemetry import LlmLogger, traced
+from copilot.telemetry import LlmLogger, configure_logging, traced
 
 ANA = Principal(tenant="demo-shop", user="ana", role="analyst")
 
@@ -89,3 +91,24 @@ def test_request_and_run_ids_travel_to_the_mcp_server():
         assert _trace_headers() == {"X-Request-ID": "abc", "X-Run-ID": "7"}
     finally:
         structlog.contextvars.clear_contextvars()
+
+
+def test_libraries_log_warnings_only_in_the_same_format(capsys):
+    root = logging.getLogger()
+    saved = root.handlers[:], root.level
+    try:
+        configure_logging("DEBUG")
+        library = logging.getLogger("some.library")
+        library.debug("connect_tcp.started")
+        library.warning("retrying")
+    finally:
+        root.handlers, root.level = saved
+    lines = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
+    assert lines == [
+        {
+            "event": "retrying",
+            "logger": "some.library",
+            "level": "warning",
+            "timestamp": lines[0]["timestamp"],
+        }
+    ]
