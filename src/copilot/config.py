@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     tenant_daily_token_budget: int = 2_000_000
     max_tool_calls: int = 16
     max_drafts: int = 3  # first draft plus two corrections
+    run_timeout_seconds: int = 300  # raise it for slow local models
 
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None

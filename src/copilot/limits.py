@@ -53,8 +53,9 @@ class Limits:
     @asynccontextmanager
     async def dispute_lock(self, tenant: str, dispute_id: str) -> AsyncIterator[None]:
         """One operation at a time per dispute, across every API replica."""
-        # The lock outlives the longest allowed run (see RUN_TIMEOUT_SECONDS).
-        lock = self._redis.lock(f"lock:dispute:{tenant}:{dispute_id}", timeout=330)
+        # The lock outlives the longest allowed run.
+        timeout = self._settings.run_timeout_seconds + 30
+        lock = self._redis.lock(f"lock:dispute:{tenant}:{dispute_id}", timeout=timeout)
         if not await lock.acquire(blocking=False):
             raise DisputeBusy
         try:

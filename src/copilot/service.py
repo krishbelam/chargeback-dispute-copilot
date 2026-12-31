@@ -36,7 +36,6 @@ from copilot.telemetry import (
 )
 
 log = structlog.get_logger()
-RUN_TIMEOUT_SECONDS = 300
 Event = dict[str, Any]
 Action = Literal["approve", "revise", "dismiss"]
 
@@ -195,7 +194,7 @@ class CopilotService:
         before = await self._tokens(config)
         yield {"type": "started", "run_id": run["id"]}
         try:
-            async with asyncio.timeout(RUN_TIMEOUT_SECONDS):
+            async with asyncio.timeout(self.settings.run_timeout_seconds):
                 async for update in self._graph.astream(
                     graph_input, config, stream_mode="updates", durability="sync"
                 ):
