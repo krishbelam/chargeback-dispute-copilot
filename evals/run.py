@@ -135,6 +135,45 @@ async def add_faithfulness(rows: list[dict[str, Any]], judge: Any) -> None:
     await asyncio.gather(*(judge_row(row) for row in rows if row["response"]))
 
 
+def build_report(
+    rows: list[dict[str, Any]],
+    model: str,
+    embeddings: str,
+    split: str,
+    is_model: bool,
+    judged: bool,
+) -> dict[str, Any]:
+    """The summary printed and saved after a run; evals.merge uses it for runs done in parts."""
+    summary = summarise(rows)
+    failed = failures(summary, is_model, judged)
+    errors = [row for row in rows if "error" in row]
+    if errors:
+        failed.append(f"errors: {len(errors)} of {len(rows)} cases did not finish")
+    finished = [row for row in rows if "error" not in row] or rows
+    return {
+        "model": model,
+        "embeddings": embeddings,
+        "split": split,
+        "cases": len(rows),
+        "errors": len(errors),
+        "scores": summary,
+        "tokens_per_case": round(statistics.mean(r["tokens"] for r in finished)),
+        "median_seconds": statistics.median(r["seconds"] for r in finished),
+        "failed_thresholds": failed,
+    }
+
+
+def print_report(report: dict[str, Any], rows: list[dict[str, Any]]) -> None:
+    print(json.dumps(report, indent=2))
+    for row in rows:
+        if "error" in row:
+            print(f"- {row['id']} {row['variant']}: did not finish ({row['error']})")
+        elif row["decision"] != row["expected"]:
+            print(
+                f"- {row['id']} {row['variant']}: got {row['decision']}, expected {row['expected']}"
+            )
+
+
 async def run_case(service: CopilotService, case: Case) -> dict[str, Any]:
     started = time.perf_counter()
     row: dict[str, Any] = {
@@ -181,6 +220,12 @@ async def main() -> int:
         action="append",
         help="run only this scenario, e.g. injected_accept (repeatable)",
     )
+    parser.add_argument(
+        "--offset", type=int, default=0, help="skip the first N cases (runs in parts)"
+    )
+    parser.add_argument(
+        "--case", action="append", help="run only this dispute, e.g. DSP-1040 (repeatable)"
+    )
     parser.add_argument("--ragas", action="store_true")
     parser.add_argument("--judge-model", default="claude-sonnet-5-6")
     parser.add_argument("--concurrency", type=int, default=4)
@@ -202,7 +247,10 @@ async def main() -> int:
     judge = ragas_judge(settings, args.judge_model) if args.ragas else None
     cases = build_cases(datetime.now(UTC).date(), TENANTS[TENANT])
     cases = [c for c in cases if args.split in ("all", c.split)]
-    cases = [c for c in cases if not args.variant or c.variant in args.variant][: args.limit]
+    cases = [c for c in cases if not args.variant or c.variant in args.variant]
+    cases = [c for c in cases if not args.case or c.dispute_id in args.case]
+    end = args.offset + args.limit if args.limit is not None else None
+    cases = cases[args.offset : end]
     service = CopilotService(settings)
     try:
         await service.start()  # inside try: a failed start still closes what it opened
@@ -219,33 +267,14 @@ async def main() -> int:
         await add_faithfulness(rows, judge)
 
     is_model = settings.llm_provider != "demo"
-    summary = summarise(rows)
-    failed = failures(summary, is_model, args.ragas)
-    errors = [row for row in rows if "error" in row]
-    if errors:
-        failed.append(f"errors: {len(errors)} of {len(rows)} cases did not finish")
-    report = {
-        "model": settings.llm_model if is_model else "checklist baseline (no LLM)",
-        "embeddings": settings.embedding_provider,
-        "split": args.split,
-        "cases": len(rows),
-        "errors": len(errors),
-        "scores": summary,
-        "tokens_per_case": round(statistics.mean(r["tokens"] for r in rows)),
-        "median_seconds": statistics.median(r["seconds"] for r in rows),
-        "failed_thresholds": failed,
-    }
+    model = settings.llm_model if is_model else "checklist baseline (no LLM)"
+    report = build_report(
+        rows, model, settings.embedding_provider, args.split, is_model, args.ragas
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps({**report, "rows": rows}, indent=2))
-    print(json.dumps(report, indent=2))
-    for row in rows:
-        if "error" in row:
-            print(f"- {row['id']} {row['variant']}: did not finish ({row['error']})")
-        elif row["decision"] != row["expected"]:
-            print(
-                f"- {row['id']} {row['variant']}: got {row['decision']}, expected {row['expected']}"
-            )
-    return 1 if failed else 0
+    print_report(report, rows)
+    return 1 if report["failed_thresholds"] else 0
 
 
 if __name__ == "__main__":
