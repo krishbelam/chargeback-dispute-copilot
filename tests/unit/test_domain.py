@@ -107,6 +107,8 @@ def test_letter_contains_claims_but_never_the_rationale():
     assert "1. Delivered on 2026-02-10, tracking TRK10019999. [delivery:1]" in letter
     assert "internal opinion" not in letter
     assert "accepts" in render_letter(DISPUTE, draft(decision="accept", claims=[]))
+    waiting = render_letter(DISPUTE, draft(decision="need_info", claims=[], missing=["a receipt"]))
+    assert "accepts" not in waiting and "a receipt" not in waiting
 
 
 @pytest.mark.parametrize("card", ["4111 1111 1111 1111", "4111-1111-1111-1111", "378282246310005"])

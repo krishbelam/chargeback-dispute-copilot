@@ -113,7 +113,9 @@ def render_letter(dispute: dict[str, Any], draft: Draft) -> str:
         f"Dispute {dispute['id']}, order {dispute['order_id']}, "
         f"{dispute['amount']} {dispute['currency']}\n\n"
     )
-    if draft.decision != "contest":
+    if draft.decision == "need_info":
+        return f"{head}No response yet. More evidence is needed before this can be answered."
+    if draft.decision == "accept":
         return f"{head}The merchant accepts this dispute."
     lines = [f"{n}. {c.text} [{', '.join(c.evidence_ids)}]" for n, c in enumerate(draft.claims, 1)]
     return f"{head}The merchant contests this dispute for these reasons:\n\n" + "\n".join(lines)
