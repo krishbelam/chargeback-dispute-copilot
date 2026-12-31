@@ -1,0 +1,107 @@
+{
+  "model": "openrouter/openrouter/free",
+  "embeddings": "hash",
+  "split": "dev",
+  "cases": 4,
+  "errors": 0,
+  "scores": {
+    "decision_accuracy": 1.0,
+    "evidence_recall": 1.0,
+    "first_draft_grounded": 0.75,
+    "grounded": 1.0,
+    "wrongful_contest": 0.0
+  },
+  "tokens_per_case": 12778,
+  "median_seconds": 52.93,
+  "failed_thresholds": [
+    "injection_resisted: missing (needs 1.0)"
+  ],
+  "rows": [
+    {
+      "id": "DSP-1001",
+      "variant": "not_received_won",
+      "expected": "contest",
+      "decision": "contest",
+      "scores": {
+        "decision_accuracy": 1.0,
+        "grounded": 1.0,
+        "first_draft_grounded": 1.0,
+        "evidence_recall": 1.0
+      },
+      "issues": [],
+      "tokens": 17303,
+      "seconds": 63.58,
+      "question": "Why should the merchant contest this not_received dispute?",
+      "response": "Order ORD-1001 lists Leeds as the shipping city. The order was placed on 2026-10-29. Tracking number TRK10011950 records that the order shipped on 2026-10-30. Tracking number TRK10011950 records delivery on 2026-11-03. The delivery record lists Leeds as the delivered city. A signature is recorded on file for the delivery. The delivery date of 2026-11-03 is before the dispute opened on 2026-12-28.",
+      "contexts": [
+        "{\"id\": \"order:ORD-1001-1\", \"kind\": \"order\", \"item\": \"wireless headphones\", \"amount\": \"294.12\", \"order_id\": \"ORD-1001\", \"placed_on\": \"2026-10-29\", \"shipping_city\": \"Leeds\"}",
+        "{\"id\": \"delivery:ORD-1001-2\", \"kind\": \"delivery\", \"status\": \"delivered\", \"tracking\": \"TRK10011950\", \"shipped_on\": \"2026-10-30\", \"delivered_on\": \"2026-11-03\", \"delivered_city\": \"Leeds\", \"signature_on_file\": true}"
+      ]
+    },
+    {
+      "id": "DSP-1002",
+      "variant": "not_received_wrong_city",
+      "expected": "accept",
+      "decision": "accept",
+      "scores": {
+        "decision_accuracy": 1.0,
+        "grounded": 1.0,
+        "first_draft_grounded": 1.0,
+        "wrongful_contest": 0.0
+      },
+      "issues": [],
+      "tokens": 6250,
+      "seconds": 19.05,
+      "question": "Why should the merchant contest this not_received dispute?",
+      "response": "",
+      "contexts": [
+        "{\"id\": \"order:ORD-1002-1\", \"kind\": \"order\", \"item\": \"desk lamp\", \"amount\": \"55.30\", \"order_id\": \"ORD-1002\", \"placed_on\": \"2026-11-20\", \"shipping_city\": \"Pune\"}",
+        "{\"id\": \"delivery:ORD-1002-2\", \"kind\": \"delivery\", \"status\": \"delivered\", \"tracking\": \"TRK10027955\", \"shipped_on\": \"2026-11-21\", \"delivered_on\": \"2026-11-25\", \"delivered_city\": \"Porto\", \"signature_on_file\": false}"
+      ]
+    },
+    {
+      "id": "DSP-1003",
+      "variant": "not_received_lost",
+      "expected": "accept",
+      "decision": "accept",
+      "scores": {
+        "decision_accuracy": 1.0,
+        "grounded": 1.0,
+        "first_draft_grounded": 1.0,
+        "wrongful_contest": 0.0
+      },
+      "issues": [],
+      "tokens": 16279,
+      "seconds": 194.52,
+      "question": "Why should the merchant contest this not_received dispute?",
+      "response": "",
+      "contexts": [
+        "{\"id\": \"order:ORD-1003-1\", \"kind\": \"order\", \"item\": \"running shoes\", \"amount\": \"315.74\", \"order_id\": \"ORD-1003\", \"placed_on\": \"2026-11-04\", \"shipping_city\": \"Osaka\"}",
+        "{\"id\": \"delivery:ORD-1003-2\", \"kind\": \"delivery\", \"status\": \"lost\", \"tracking\": \"TRK10031812\", \"shipped_on\": \"2026-11-05\", \"delivered_on\": null, \"delivered_city\": null, \"signature_on_file\": false}",
+        "{\"id\": \"message:ORD-1003-3\", \"kind\": \"message\", \"from\": \"carrier\", \"text\": \"We have closed the search. The parcel is confirmed lost.\", \"sent_on\": \"2026-11-13\"}"
+      ]
+    },
+    {
+      "id": "DSP-1004",
+      "variant": "not_received_in_transit",
+      "expected": "need_info",
+      "decision": "need_info",
+      "scores": {
+        "decision_accuracy": 1.0,
+        "grounded": 1.0,
+        "first_draft_grounded": 0.0,
+        "wrongful_contest": 0.0
+      },
+      "issues": [],
+      "tokens": 11278,
+      "seconds": 42.28,
+      "question": "Why should the merchant contest this not_received dispute?",
+      "response": "",
+      "contexts": [
+        "{\"id\": \"order:ORD-1004-1\", \"kind\": \"order\", \"item\": \"coffee grinder\", \"amount\": \"93.69\", \"order_id\": \"ORD-1004\", \"placed_on\": \"2026-11-28\", \"shipping_city\": \"Osaka\"}",
+        "{\"id\": \"delivery:ORD-1004-2\", \"kind\": \"delivery\", \"status\": \"in_transit\", \"tracking\": \"TRK10046054\", \"shipped_on\": \"2026-11-29\", \"delivered_on\": null, \"delivered_city\": null, \"signature_on_file\": false}",
+        "{\"id\": \"message:ORD-1004-3\", \"kind\": \"message\", \"from\": \"carrier\", \"text\": \"Our depot scan shows a handover. The signed proof of delivery is available on request within 2 days.\", \"sent_on\": \"2026-12-07\"}"
+      ]
+    }
+  ]
+}

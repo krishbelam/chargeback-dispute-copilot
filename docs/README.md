@@ -6,7 +6,8 @@ New to the project? Read these in order.
 | --- | --- |
 | [Guide](guide.md) | What chargebacks are, a mind map, the architecture, one dispute from click to draft, the workflow, safety, search and a code tour, with diagrams |
 | [Runbook](runbook.md) | Start it, click through the UI, verify it with Claude, measure quality, read the logs, monitor, configure and fix problems |
-| [Handbook page](handbook.html) | The guide and runbook as one page with chapters and drawn diagrams. Download it and open it in a browser |
+| [Handbook page](handbook.html) | The guide and runbook as one searchable page with chapters and drawn diagrams. Download it and open it in a browser; press `/` to search |
+| [Model tests](model-tests/README.md) | Realtime runs with OpenRouter and Groq models: results, limits and raw evidence per model |
 | [Architecture](../ARCHITECTURE.md) | The design decisions, the security model and the known limits, for reviewers |
 | [README](../README.md) | The short overview and the evaluation results |
 

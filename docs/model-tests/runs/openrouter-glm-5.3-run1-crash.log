@@ -1,0 +1,211 @@
+Retrying langchain_litellm.chat_models.litellm.ChatLiteLLM.acompletion_with_retry.<locals>._completion_with_retry in 4 seconds as it raised RateLimitError: litellm.RateLimitError: RateLimitError: OpenrouterException - Provider returned error - z-ai/glm-5.3:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok.
+Retrying langchain_litellm.chat_models.litellm.ChatLiteLLM.acompletion_with_retry.<locals>._completion_with_retry in 4 seconds as it raised RateLimitError: litellm.RateLimitError: RateLimitError: OpenrouterException - Provider returned error - z-ai/glm-5.3:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok.
+2026-12-31 16:01:57 [warning  ] llm_call_failed                dispute_id=DSP-1001 error=RateLimitError layer=llm ms=5982 run_id=58
+Traceback (most recent call last):
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 1161, in _make_common_async_call
+    response = await async_httpx_client.post(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+    )
+    ^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/litellm_core_utils/logging_utils.py", line 426, in async_wrapper
+    result: Final = await func(*args, **kwargs)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/llms/custom_httpx/http_handler.py", line 1323, in post
+    await _raise_masked_async_error(e, stream)
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/llms/custom_httpx/http_handler.py", line 886, in _raise_masked_async_error
+    raise MaskedHTTPStatusError(e, message=_text, text=_text) from None
+litellm.llms.custom_httpx.http_handler.MaskedHTTPStatusError: Client error '429 Too Many Requests' for url 'https://openrouter.ai/api/v1/chat/completions'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/main.py", line 1100, in acompletion
+    response = await _resolve_dispatched_chat_response(init_response)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/main.py", line 1170, in _resolve_dispatched_chat_response
+    return await pending
+           ^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 1332, in async_completion
+    response: Final = await self._make_common_async_call(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<10 lines>...
+    )
+    ^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 1206, in _make_common_async_call
+    raise self._handle_error(e=e, provider_config=provider_config)
+          ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 7427, in _handle_error
+    raise with_provider_reply(provider_error, error_response) from error
+litellm.llms.openrouter.common_utils.OpenRouterException: {"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"z-ai/glm-5.3:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok","provider_name":"Decart","is_byok":false,"provider_error_code":"overloaded","limit_source":"upstream_provider_shared_pool","remedy_hint":"Retry shortly, add your own provider key to use your own limits (https://openrouter.ai/workspaces/default/byok), or route to another provider with provider routing: https://openrouter.ai/docs/features/provider-routing.","retry_after_seconds":5,"retry_after_seconds_raw":5,"headers":{"Retry-After":"5"}}},"user_id":"user_3NUpyglHZBQ6KuUpkdYQFYo4813"}
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/evals/run.py", line 217, in <module>
+    sys.exit(asyncio.run(main()))
+             ~~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3.14/asyncio/runners.py", line 204, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/asyncio/runners.py", line 127, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/asyncio/base_events.py", line 719, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/evals/run.py", line 186, in main
+    rows = list(await asyncio.gather(*(limited(case) for case in cases)))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/evals/run.py", line 184, in limited
+    return await run_case(service, case)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/evals/run.py", line 140, in run_case
+    events = [event async for event in service.analyze(EVALUATOR, case.dispute_id)]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/src/copilot/telemetry.py", line 121, in stream
+    async for item in func(*args, **kwargs):
+        yield item
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/src/copilot/service.py", line 134, in analyze
+    async for event in self._run(principal, dispute, dict(run), start):
+        yield event
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/src/copilot/service.py", line 230, in _run
+    async for update in self._graph.astream(
+    ...<7 lines>...
+                log.info("graph_paused_for_review")
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langgraph/pregel/main.py", line 3597, in astream
+    async for _ in runner.atick(
+    ...<16 lines>...
+            yield o
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langgraph/pregel/_runner.py", line 407, in atick
+    await arun_with_retry(
+    ...<15 lines>...
+    )
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langgraph/pregel/_retry.py", line 746, in arun_with_retry
+    return await task.proc.ainvoke(task.input, config)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langgraph/_internal/_runnable.py", line 829, in ainvoke
+    input = await asyncio.create_task(
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        step.ainvoke(input, config, **kwargs), context=context
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langgraph/_internal/_runnable.py", line 548, in ainvoke
+    ret = await self.afunc(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/src/copilot/agent/graph.py", line 80, in investigate
+    reply = await investigator.ainvoke([SystemMessage(INVESTIGATE), *messages, *opening])
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langchain_core/runnables/base.py", line 6021, in ainvoke
+    return await self.bound.ainvoke(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langchain_core/language_models/chat_models.py", line 604, in ainvoke
+    llm_result = await self.agenerate_prompt(
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<8 lines>...
+    )
+    ^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langchain_core/language_models/chat_models.py", line 2114, in agenerate_prompt
+    return await self.agenerate(
+           ^^^^^^^^^^^^^^^^^^^^^
+        prompt_messages, stop=stop, callbacks=callbacks, **kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langchain_core/language_models/chat_models.py", line 2013, in agenerate
+    raise exceptions[0]
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langchain_core/language_models/chat_models.py", line 2429, in _agenerate_with_cache
+    result = await self._agenerate(
+             ^^^^^^^^^^^^^^^^^^^^^^
+        messages, stop=stop, run_manager=run_manager, **kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langchain_litellm/chat_models/litellm.py", line 2135, in _agenerate
+    response = await self.acompletion_with_retry(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        messages=message_dicts, run_manager=run_manager, **params
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langchain_litellm/chat_models/litellm.py", line 1787, in acompletion_with_retry
+    return await _completion_with_retry(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/tenacity/asyncio/__init__.py", line 232, in async_wrapped
+    return await copy(fn, *args, **kwargs)  # type: ignore[type-var]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/tenacity/asyncio/__init__.py", line 126, in __call__
+    do = await self.iter(retry_state=retry_state)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/tenacity/asyncio/__init__.py", line 171, in iter
+    result = await action(retry_state)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/tenacity/_utils.py", line 130, in inner
+    return call(*args, **kwargs)
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/tenacity/__init__.py", line 482, in exc_check
+    retry_exc.reraise()
+    ~~~~~~~~~~~~~~~~~^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/tenacity/__init__.py", line 216, in reraise
+    raise self.last_attempt.result()
+          ~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 395, in __get_result
+    raise self._exception
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/tenacity/asyncio/__init__.py", line 130, in __call__
+    result = await fn(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/langchain_litellm/chat_models/litellm.py", line 1785, in _completion_with_retry
+    return await self.client.acompletion(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/chat_completions/dispatch.py", line 130, in acompletion
+    return await _ADISPATCH.arun(
+           ^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/rust_bridge/dispatch.py", line 108, in arun
+    return await python(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/utils.py", line 3306, in wrapper_async
+    raise e
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/utils.py", line 3054, in wrapper_async
+    result = await original_function(*args, **call_kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/main.py", line 1158, in acompletion
+    raise exception_type(
+          ~~~~~~~~~~~~~~^
+        model=model,
+        ^^^^^^^^^^^^
+    ...<3 lines>...
+        extra_kwargs=kwargs,
+        ^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 3364, in exception_type
+    raise e  # it's already mapped
+    ^^^^^^^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 3276, in exception_type
+    _map_openrouter_exception(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^
+        model=model,
+        ^^^^^^^^^^^^
+    ...<5 lines>...
+        extra_information=extra_information,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "~/Desktop/Code-Dir/chargeback-dispute-copilot/.venv/lib/python3.14/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 2666, in _map_openrouter_exception
+    raise RateLimitError(
+    ...<6 lines>...
+    )
+litellm.exceptions.RateLimitError: litellm.RateLimitError: RateLimitError: OpenrouterException - Provider returned error - z-ai/glm-5.3:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok
+During task with name 'investigate' and id 'c1a75c28-93cf-f24a-abdd-3d6838f82023'

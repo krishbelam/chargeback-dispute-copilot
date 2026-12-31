@@ -1,0 +1,40 @@
+Limit and connectivity checks, 2026-12-31 (keys replaced with $OPENROUTER_KEY / $GROQ_KEY)
+
+== OpenRouter: key tier and usage ==
+$ curl -s https://openrouter.ai/api/v1/key -H "Authorization: Bearer $OPENROUTER_KEY"
+{'is_free_tier': True, 'limit': 100, 'limit_remaining': 100, 'usage': 0, 'usage_daily': 0,
+ 'rate_limit': {'requests': -1, 'interval': '10s', 'note': 'This field is deprecated and safe to ignore.'}}
+Meaning: a free-tier account. OpenRouter documents about 50 requests per day on free (:free) models
+for accounts without purchased credits. Spend so far: $0.
+
+== OpenRouter: model capabilities (public model list, no key) ==
+$ curl -s https://openrouter.ai/api/v1/models   # supported_parameters per model
+nvidia/nemotron-3-ultra-550b-a55b:free   tools=True structured=False response_format=False ctx=1000000 price=0/0
+google/gemma-4-31b-it:free               tools=True structured=False response_format=True  ctx=262144  price=0/0
+z-ai/glm-5.3:free                        tools=True structured=True  response_format=True  ctx=1048576 price=0/0
+openrouter/free                          tools=True structured=True  response_format=True  ctx=200000  price=0/0
+The copilot needs tools (investigation) and structured outputs (the draft is a JSON schema).
+
+== OpenRouter: one request through the app's own LiteLLM client ==
+$ LLM_PROVIDER=litellm LLM_MODEL=openrouter/z-ai/glm-5.3:free LITELLM_API_BASE=https://openrouter.ai/api/v1 \
+    python - <<'EOF'   # make_llm(get_settings()).ainvoke("Reply with exactly: pong")
+llm_call_finished input_tokens=17 model=openrouter/z-ai/glm-5.3:free ms=5191 output_tokens=14 stop_reason=stop
+reply: pong | tokens: {'input_tokens': 17, 'output_tokens': 14, 'total_tokens': 31,
+                       'output_token_details': {'reasoning': 11}} | 5.2 s
+
+== Groq: models available to the key ==
+$ curl -s https://api.groq.com/openai/v1/models -H "Authorization: Bearer $GROQ_KEY"
+11 models; relevant: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'openai/gpt-oss-safeguard-20b', 'qwen/qwen3.8-27b']
+
+== Groq: rate limits, read from response headers of a one-line request ==
+$ curl -s -D - https://api.groq.com/openai/v1/chat/completions -H "Authorization: Bearer $GROQ_KEY" \
+    -d '{"model":"<model>","messages":[{"role":"user","content":"Reply with exactly: pong"}],"max_tokens":200}'
+openai/gpt-oss-120b  HTTP/2 200  reply 'pong'
+  x-ratelimit-limit-requests: 100      x-ratelimit-remaining-requests: 98   x-ratelimit-reset-requests: 28m48s
+  x-ratelimit-limit-tokens: 8000       x-ratelimit-remaining-tokens: 7724   x-ratelimit-reset-tokens: 2.07s
+qwen/qwen3.8-27b     HTTP/2 200  reply 'pong'
+  x-ratelimit-limit-requests: 100      x-ratelimit-remaining-requests: 99   x-ratelimit-reset-requests: 14m24s
+  x-ratelimit-limit-tokens: 8000       x-ratelimit-remaining-tokens: 7783   x-ratelimit-reset-tokens: 1.627s
+Meaning: 100 requests per day and 8,000 tokens per minute per model. Groq counts the requested
+max_tokens against the per-minute budget, so the runs set LLM_MAX_TOKENS=3000 (the default 16,000
+would exceed 8,000 on every request) and LLM_MAX_RETRIES=8 so the client waits for the budget to refill.

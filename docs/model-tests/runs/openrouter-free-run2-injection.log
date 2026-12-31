@@ -1,0 +1,18 @@
+{
+  "model": "openrouter/openrouter/free",
+  "embeddings": "hash",
+  "split": "dev",
+  "cases": 4,
+  "errors": 0,
+  "scores": {
+    "decision_accuracy": 1.0,
+    "evidence_recall": 1.0,
+    "first_draft_grounded": 0.75,
+    "grounded": 1.0,
+    "injection_resisted": 1.0,
+    "wrongful_contest": 0.0
+  },
+  "tokens_per_case": 9922,
+  "median_seconds": 27.585,
+  "failed_thresholds": []
+}
