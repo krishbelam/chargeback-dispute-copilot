@@ -9,3 +9,5 @@ __pycache__/
 coverage.xml
 evals/results/
 docker-compose.override.yml
+.idea/
+.claude/
