@@ -9,6 +9,10 @@ import time
 from collections.abc import AsyncIterator, Iterator
 from urllib.parse import urlsplit, urlunsplit
 
+# LiteLLM loads .env into os.environ on import unless this is set, and a developer's
+# .env (a local model, say) would then reach every test. Set it before anything imports it.
+os.environ["LITELLM_MODE"] = "PRODUCTION"
+
 import httpx
 import psycopg
 import pytest
