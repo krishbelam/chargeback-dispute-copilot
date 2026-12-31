@@ -68,7 +68,7 @@ async def test_llm_calls_log_tokens_without_prompts():
     logger, run_id = LlmLogger(), uuid4()
     message = AIMessage(
         "secret answer",
-        response_metadata={"model_name": "claude-opus-5-5", "stop_reason": "end_turn"},
+        response_metadata={"model_name": "claude-opus-5-6", "stop_reason": "end_turn"},
         usage_metadata={"input_tokens": 12, "output_tokens": 3, "total_tokens": 15},
     )
     with capture_logs() as logs:

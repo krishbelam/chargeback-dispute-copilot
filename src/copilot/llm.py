@@ -32,9 +32,10 @@ def make_llm(settings: Settings) -> BaseChatModel:
         return ChatLiteLLM(
             model=settings.llm_model,
             api_base=settings.litellm_api_base,
+            api_key=key.get_secret_value() if (key := settings.litellm_api_key) else None,
             max_tokens=settings.llm_max_tokens,
             request_timeout=settings.llm_timeout_seconds,
-            max_retries=2,
+            max_retries=settings.llm_max_retries,
             callbacks=[LlmLogger()],
         )
     return ChecklistModel(callbacks=[LlmLogger()])
@@ -58,7 +59,7 @@ def _anthropic(settings: Settings) -> BaseChatModel:
         thinking={"type": "adaptive"},
         output_config={"effort": settings.llm_effort},
         timeout=settings.llm_timeout_seconds,
-        max_retries=3,
+        max_retries=settings.llm_max_retries,
         stop=None,
         betas=betas,
         model_kwargs=extra,

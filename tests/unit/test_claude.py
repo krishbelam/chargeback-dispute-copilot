@@ -34,7 +34,7 @@ async def test_investigator_request(claude, settings):
     reply = await llm.ainvoke(history)
     assert reply.tool_calls[0]["name"] == "get_delivery"
     _, headers, body = claude.requests[0]
-    assert body["model"] == "claude-opus-5-5"
+    assert body["model"] == "claude-opus-5-6"
     assert body["thinking"] == {"type": "adaptive"}
     assert body["output_config"] == {"effort": "medium"}
     assert body["cache_control"] == {"type": "ephemeral"}
@@ -89,7 +89,7 @@ async def test_documents_are_sent_as_files(claude, settings, tmp_path):
 
 
 async def test_ragas_runs_with_safe_requests(claude, settings):
-    judge = ragas_judge(settings, "claude-sonnet-5-5")
+    judge = ragas_judge(settings, "claude-sonnet-5-6")
     claude.replies = [
         '{"statements": ["It was delivered."]}',
         '{"statements": [{"statement": "It was delivered.", "reason": "r", "verdict": 1}]}',
@@ -110,3 +110,12 @@ async def test_litellm_provider_returns_a_message():
     llm = make_llm(make_settings(llm_provider="litellm", llm_model="ollama/llama3.1"))
     llm.model_kwargs = {"mock_response": "pong"}
     assert (await llm.ainvoke("ping")).text == "pong"
+
+
+def test_litellm_provider_uses_the_configured_key():
+    settings = make_settings(
+        llm_provider="litellm",
+        llm_model="openrouter/anthropic/claude-haiku-5.5",
+        litellm_api_key="sk-or-test",
+    )
+    assert make_llm(settings).api_key == "sk-or-test"

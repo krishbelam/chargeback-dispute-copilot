@@ -36,13 +36,15 @@ class Settings(BaseSettings):
 
     # LLM. "demo" needs no key: a small rule-based stand-in for local runs and CI.
     llm_provider: Literal["demo", "anthropic", "litellm"] = "demo"
-    llm_model: str = "claude-opus-5-5"
+    llm_model: str = "claude-opus-5-6"
     llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     llm_max_tokens: int = 16_000
     llm_timeout_seconds: float = 120.0
+    llm_max_retries: int = 3  # raise it for free tiers with tight per-minute limits
     llm_refusal_fallback: bool = True
     anthropic_api_key: SecretStr | None = None
     litellm_api_base: str | None = None
+    litellm_api_key: SecretStr | None = None  # for hosted LiteLLM providers: OpenRouter, Groq
 
     # Embeddings. "hash" is a deterministic lexical stand-in, also for local runs and CI.
     embedding_provider: Literal["hash", "titan", "sentence-transformers"] = "hash"
