@@ -11,3 +11,5 @@ evals/results/
 docker-compose.override.yml
 .idea/
 .claude/
+# Local source of docs/handbook.html (template and diagram builder)
+docs/handbook-src/
