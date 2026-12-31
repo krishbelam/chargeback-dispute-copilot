@@ -56,8 +56,10 @@ def make_pool(settings: Settings, *, vector: bool = True, max_size: int = 10) ->
         max_size=max_size,
         open=False,
         timeout=10,
+        # Tells type checkers the connections return dict rows; kwargs does it at runtime.
+        connection_class=AsyncConnection[DictRow],
         configure=_configure if vector else None,
-        check=AsyncConnectionPool.check_connection,
+        check=Pool.check_connection,
         kwargs={
             "autocommit": True,
             "row_factory": dict_row,
@@ -71,7 +73,7 @@ async def migrate(settings: Settings, directory: Path = MIGRATIONS) -> list[str]
     """Apply pending SQL files, once each, even when several replicas start together."""
     files = {p.name: p.read_bytes() for p in sorted(directory.glob("*.sql"))}  # noqa: ASYNC240
     applied: list[str] = []
-    async with await AsyncConnection.connect(
+    async with await AsyncConnection[DictRow].connect(
         settings.database_url.get_secret_value(),
         autocommit=True,
         prepare_threshold=0,
