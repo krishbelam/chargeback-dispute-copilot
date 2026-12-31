@@ -162,7 +162,8 @@ make eval-judged                                         # 32 held-out cases, wi
 
 `--variant injected_accept` runs chosen scenarios, `--log-level DEBUG` keeps every model and tool call
 as evidence, and a case that cannot finish (for example after a rate limit) is reported as an error
-without stopping the others.
+without stopping the others. On a free tier, `--offset` and `--case` split a run over several days and
+`python -m evals.merge` combines the parts ([runbook](docs/runbook.md#run-a-split-in-parts)).
 
 Tune prompts on the development cases only. Run the held-out cases once, at the end, and report those.
 The runbook has the full [steps to verify with Claude](docs/runbook.md#verify-with-claude), including a

@@ -292,6 +292,8 @@ Options of `python -m evals.run`:
 | --- | --- |
 | `--split dev\|test\|all` | Which cases; `dev` by default. Tune on `dev`, report `test` |
 | `--limit N` | Only the first N cases, to check time and cost |
+| `--offset N` | Skip the first N cases, to run a split in parts |
+| `--case DSP-1040` | Only this dispute, repeatable; use it to re-run a case that did not finish |
 | `--variant NAME` | Only these scenarios, repeatable, such as `--variant injected_contest --variant injected_accept`. Names are in `src/copilot/scenarios.py` |
 | `--concurrency N` | Cases in parallel, default 4. Use 1 on free tiers |
 | `--log-level DEBUG` | Print every model call (model, tokens, time, stop reason), tool call and verifier result, as evidence |
@@ -302,6 +304,24 @@ A case that cannot finish, for example because the provider is rate limited, is 
 `did not finish` with its error and counted under `errors`; the other cases still run. The command exits
 with status 1 when a threshold is missed or a case did not finish. Examples of complete runs, with the
 commands used, are in [model tests](model-tests/README.md).
+
+### Run a split in parts
+
+A free tier may not allow a whole split in one day. Groq's free tier, for example, allows 100 requests
+per model per day, and the 32 held-out cases need about 175 on `gpt-oss-120b`. Run the split in parts,
+then merge them:
+
+```bash
+python -m evals.run --split test --limit 14 --output evals/results/heldout/part1.json      # day 1
+python -m evals.run --split test --offset 14 --output evals/results/heldout/part2.json     # day 2
+python -m evals.run --split test --case DSP-1040 --output evals/results/heldout/rerun.json # if one did not finish
+python -m evals.merge evals/results/heldout/part*.json evals/results/heldout/rerun.json \
+  --output evals/results/heldout/combined.json
+```
+
+`evals.merge` keeps each case's latest finished result, so a re-run replaces an earlier error. It
+refuses parts from different models or splits, and scores the combined rows the same way as a single
+run.
 
 ## Follow a request in the logs
 

@@ -540,7 +540,12 @@ LOG_LEVEL=DEBUG LOG_FORMAT=console uvicorn copilot.api.main:create_app --factory
 <tr><td><code>--concurrency 1</code></td><td>One case at a time, for free tiers with rate limits</td></tr>
 <tr><td><code>--log-level DEBUG</code></td><td>Print every model call, tool call and verifier result, as evidence</td></tr>
 <tr><td><code>--split test</code></td><td>The held-out cases; report these</td></tr>
-</table></div><p>A case that cannot finish, for example after a rate limit, is reported as an error and the other cases still run.</p></details>
+<tr><td><code>--offset N</code>, <code>--case DSP-1040</code></td><td>Skip the first N cases, or run one dispute, to split a run over several days</td></tr>
+</table></div>
+<p>On a free tier that cannot finish a split in one day, run it in parts and combine them. Each case keeps its latest finished result:</p>
+<pre>python -m evals.run --split test --limit 14 --output part1.json
+python -m evals.run --split test --offset 14 --output part2.json
+python -m evals.merge part1.json part2.json --output combined.json</pre><p>A case that cannot finish, for example after a rate limit, is reported as an error and the other cases still run.</p></details>
 <p class="muted">Smoke tests with Groq and OpenRouter models, with their raw evidence, are in <code>docs/model-tests/</code> in the repository.</p>
 </section>
 
