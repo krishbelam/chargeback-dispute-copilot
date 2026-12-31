@@ -72,8 +72,8 @@ spec:
           resources:
             requests: { cpu: 100m, memory: 384Mi }
             limits: { memory: 768Mi }
-          readinessProbe: { httpGet: { path: /healthz, port: 8001 }, periodSeconds: 10 }
-          livenessProbe: { tcpSocket: { port: 8001 }, periodSeconds: 20 }
+          readinessProbe: { httpGet: { path: /healthz, port: 8001 }, periodSeconds: 30 }
+          livenessProbe: { tcpSocket: { port: 8001 }, periodSeconds: 30 }
           volumeMounts: [{ name: tmp, mountPath: /tmp }]
       volumes: [{ name: tmp, emptyDir: {} }]
 ---
@@ -116,8 +116,8 @@ spec:
             requests: { cpu: 250m, memory: 512Mi }
             limits: { memory: 1Gi }
           # Liveness has no dependencies: a database outage must not restart healthy pods.
-          livenessProbe: { httpGet: { path: /healthz, port: 8000 }, periodSeconds: 20 }
-          readinessProbe: { httpGet: { path: /readyz, port: 8000 }, periodSeconds: 10, timeoutSeconds: 4 }
+          livenessProbe: { httpGet: { path: /healthz, port: 8000 }, periodSeconds: 30 }
+          readinessProbe: { httpGet: { path: /readyz, port: 8000 }, periodSeconds: 30, timeoutSeconds: 4 }
           startupProbe: { httpGet: { path: /healthz, port: 8000 }, failureThreshold: 30, periodSeconds: 3 }
           volumeMounts: [{ name: tmp, mountPath: /tmp }]
       volumes: [{ name: tmp, emptyDir: {} }]
