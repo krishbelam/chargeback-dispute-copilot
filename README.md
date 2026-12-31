@@ -44,8 +44,8 @@ Edit `.env`, then run the `up` command again.
 
 | Service | Settings | Notes |
 | --- | --- | --- |
-| Claude | `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY` | Default model `claude-opus-5-5`. Set `LLM_MODEL` for a cheaper one |
-| Any LiteLLM model | `LLM_PROVIDER=litellm`, `LLM_MODEL`, `LITELLM_API_BASE` | Needs tool calls and JSON schema output |
+| Claude | `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY` | Default model `claude-opus-5-6`. Set `LLM_MODEL` for a cheaper one |
+| Any LiteLLM model | `LLM_PROVIDER=litellm`, `LLM_MODEL`, `LITELLM_API_BASE`, `LITELLM_API_KEY` | Local Ollama, or hosted OpenRouter and Groq. Needs tool calls and JSON schema output |
 | Amazon Titan embeddings | `EMBEDDING_PROVIDER=titan`, AWS credentials | Titan Text Embeddings V2 on Bedrock |
 | Langfuse | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | LLM traces, with review decisions as scores |
 
@@ -113,6 +113,11 @@ The baseline contests whenever a record of the right type exists. In this data t
 is a floor to beat and not a strong competitor. The cases come from 16 templates, so scores show whether
 the workflow reads evidence correctly. They do not predict win rates with a real bank.
 
+Four-case smoke tests with hosted models (Groq `openai/gpt-oss-120b` and `qwen/qwen3.8-27b`, and
+OpenRouter's free router) got every decision right and resisted the injection, where the baseline got
+half wrong. They are too small to fill the table above. Results, rate limits and raw logs are in
+[docs/model-tests](docs/model-tests/README.md).
+
 ## API
 
 | Method and path | Purpose |
@@ -154,6 +159,10 @@ PYTHONPATH=src .venv/bin/python -m evals.run --limit 4   # tokens per case are i
 make eval                                                # 32 development cases
 make eval-judged                                         # 32 held-out cases, with Ragas
 ```
+
+`--variant injected_accept` runs chosen scenarios, `--log-level DEBUG` keeps every model and tool call
+as evidence, and a case that cannot finish (for example after a rate limit) is reported as an error
+without stopping the others.
 
 Tune prompts on the development cases only. Run the held-out cases once, at the end, and report those.
 The runbook has the full [steps to verify with Claude](docs/runbook.md#verify-with-claude), including a

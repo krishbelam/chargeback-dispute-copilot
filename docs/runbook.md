@@ -91,12 +91,31 @@ workflow, not decision quality. API docs: <http://localhost:8000/docs>.
 ```bash
 LLM_PROVIDER=anthropic
 ANTHROPIC_API_KEY=your-key
-LLM_MODEL=claude-opus-5-5
+LLM_MODEL=claude-opus-5-6
 LLM_EFFORT=medium
 ```
 
 Put these in `.env` and run `docker compose up --detach --wait api`. Each analysis makes several paid
 calls. To check it end to end, follow [Verify with Claude](#verify-with-claude).
+
+### OpenRouter or Groq
+
+Hosted providers that LiteLLM supports work with one key. In `.env`, comment out any
+`LITELLM_API_BASE` line (it points at Ollama) and set:
+
+```bash
+LLM_PROVIDER=litellm
+LLM_MODEL=openrouter/z-ai/glm-5.3:free
+LITELLM_API_KEY=sk-or-...
+```
+
+The model must support tool calls and structured JSON output. On OpenRouter, check a model's
+"supported parameters" for `tools` and `structured_outputs`; free models that have both include
+`z-ai/glm-5.3:free` and the `openrouter/free` router. Free models are rate limited, so run evaluations
+with `--concurrency 1`. For Groq use `LLM_MODEL=groq/<model>`, `LITELLM_API_BASE=https://api.groq.com/openai/v1`
+and a `gsk_...` key. Groq's free tier allows 8,000 tokens per minute and counts the requested
+`max_tokens` against it, so also set `LLM_MAX_TOKENS=3000` and `LLM_MAX_RETRIES=8`. Results of such runs
+are in [model tests](model-tests/README.md).
 
 ### A local model with Ollama
 
@@ -149,7 +168,7 @@ pip install -r requirements-dev.txt -e .
 ```bash
 LLM_PROVIDER=anthropic
 ANTHROPIC_API_KEY=your-key
-LLM_MODEL=claude-opus-5-5
+LLM_MODEL=claude-opus-5-6
 LLM_EFFORT=medium
 LOG_LEVEL=DEBUG
 LOG_FORMAT=console
@@ -170,7 +189,7 @@ docker compose logs -f api | grep -E "llm_call|draft_verified|run_finished"
 
 Check that:
 
-- `llm_call_finished` shows `model=claude-opus-5-5`, real token counts and `stop_reason=end_turn` or
+- `llm_call_finished` shows `model=claude-opus-5-6`, real token counts and `stop_reason=end_turn` or
   `tool_use`
 - `draft_verified` shows `passed=True`, or issues that the next draft fixes
 - `run_finished` shows `status=awaiting_review` and a non-zero `tokens`
@@ -190,7 +209,7 @@ PYTHONPATH=src python -m evals.run --limit 4
 ```
 
 The report prints `tokens_per_case`. A full split is 32 cases, so
-`32 × tokens_per_case` is the token count per run. Claude Opus 5.5 costs $4 per million input tokens and
+`32 × tokens_per_case` is the token count per run. Claude Opus 5.6 costs $4 per million input tokens and
 $20 per million output tokens; most tokens are input, so expect roughly $0.15 to $0.30 per case.
 
 **5. Tune on the development cases.**
@@ -210,7 +229,7 @@ the held-out cases.
 make eval-judged
 ```
 
-This runs the other 32 cases and adds the Ragas faithfulness score, judged by Claude Sonnet 5.5. Report
+This runs the other 32 cases and adds the Ragas faithfulness score, judged by Claude Sonnet 5.6. Report
 these numbers, not the development ones.
 
 **7. Record the results.** Copy the scores from `evals/results/latest.json` into the Results table in
@@ -266,6 +285,23 @@ The evaluation runs the real workflow on disputes with known answers.
 
 The baseline contests whenever the right record type exists, which in this data means always.
 To reproduce it: `LLM_PROVIDER=demo PYTHONPATH=src python -m evals.run`.
+
+Options of `python -m evals.run`:
+
+| Option | Use |
+| --- | --- |
+| `--split dev\|test\|all` | Which cases; `dev` by default. Tune on `dev`, report `test` |
+| `--limit N` | Only the first N cases, to check time and cost |
+| `--variant NAME` | Only these scenarios, repeatable, such as `--variant injected_contest --variant injected_accept`. Names are in `src/copilot/scenarios.py` |
+| `--concurrency N` | Cases in parallel, default 4. Use 1 on free tiers |
+| `--log-level DEBUG` | Print every model call (model, tokens, time, stop reason), tool call and verifier result, as evidence |
+| `--ragas`, `--judge-model` | Add the Ragas faithfulness score, judged by Claude Sonnet 5.6 by default |
+| `--output PATH` | Where the report goes, default `evals/results/latest.json` |
+
+A case that cannot finish, for example because the provider is rate limited, is listed as
+`did not finish` with its error and counted under `errors`; the other cases still run. The command exits
+with status 1 when a threshold is missed or a case did not finish. Examples of complete runs, with the
+commands used, are in [model tests](model-tests/README.md).
 
 ## Follow a request in the logs
 
@@ -328,8 +364,10 @@ All settings are environment variables, usually in `.env`. See [`.env.example`](
 | Variable | Use | Default |
 | --- | --- | --- |
 | `LLM_PROVIDER` | `demo`, `anthropic` or `litellm` | `demo` |
-| `LLM_MODEL`, `LLM_EFFORT` | Model id and thinking effort | `claude-opus-5-5`, `medium` |
+| `LLM_MODEL`, `LLM_EFFORT` | Model id and thinking effort | `claude-opus-5-6`, `medium` |
 | `EMBEDDING_PROVIDER` | `hash`, `titan` or `sentence-transformers`; re-run setup after a change | `hash` |
+| `LITELLM_API_KEY`, `LITELLM_API_BASE` | Key and address for a LiteLLM provider such as OpenRouter or Groq | none |
+| `LLM_MAX_TOKENS`, `LLM_MAX_RETRIES` | Longest model reply, and retries after errors such as rate limits | `16000`, `3` |
 | `RUN_TIMEOUT_SECONDS` | Time limit for one analysis | `300` |
 | `RATE_LIMIT_PER_MINUTE` | Requests per user | `30` |
 | `TENANT_DAILY_TOKEN_BUDGET` | Tokens per shop per day | `2000000` |
