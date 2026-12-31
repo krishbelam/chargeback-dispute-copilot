@@ -60,6 +60,12 @@ class CopilotService:
         await self._pool.open(wait=True)
         await self._checkpoint_pool.open(wait=True)
         await self._gateway.load()
+        log.debug(
+            "service_started",
+            llm_provider=self.settings.llm_provider,
+            llm_model=self.settings.llm_model,
+            model_tools=[t.name for t in self._gateway.read_tools],
+        )
         self._graph = build_graph(
             self._llm,
             self._gateway,
@@ -106,9 +112,12 @@ class CopilotService:
                 )
                 run = await cursor.fetchone()
             assert run  # noqa: S101 - INSERT ... RETURNING always gives a row
+            structlog.contextvars.bind_contextvars(dispute_id=dispute_id, run_id=run["id"])
+            log.debug("analysis_started", reason=dispute["reason"], user=principal.user)
             await self._audit(principal, "analysis_started", dispute_id, {"run": run["id"]})
             claim, count = redact(dispute["cardholder_claim"])
             REDACTIONS.labels("dispute").inc(count)
+            log.debug("claim_redacted", card_numbers=count)
             facts = {k: v for k, v in dispute.items() if k != "submitted_decision"}
             start = {
                 "dispute": facts | {"cardholder_claim": claim},
@@ -132,7 +141,15 @@ class CopilotService:
             run = await self._latest_run(principal.tenant, dispute_id)
             if run is None or run["id"] != run_id:
                 raise WrongState("this draft was replaced by a newer analysis")
+            structlog.contextvars.bind_contextvars(dispute_id=dispute_id, run_id=run_id)
             view = _view(dispute, run, await self._graph.aget_state(_config(run_id)))
+            log.debug(
+                "review_received",
+                action=action,
+                user=principal.user,
+                role=principal.role,
+                status=view["status"],
+            )
             if view["status"] != "awaiting_review":
                 raise WrongState("nothing is waiting for a review")
             if action == "approve":
@@ -142,6 +159,7 @@ class CopilotService:
                     raise AuthError("the person who started the analysis cannot approve it")
                 if not view["can_approve"]:
                     raise WrongState("this draft has open issues or needs more information")
+            log.debug("review_allowed", action=action)
             comment, count = redact(comment)
             REDACTIONS.labels("comment").inc(count)
             REVIEWS.labels(action).inc()
@@ -166,10 +184,17 @@ class CopilotService:
         dispute = await repository.get_dispute(self._pool, principal.tenant, dispute_id)
         if dispute["submitted_decision"]:
             raise WrongState("this dispute was already answered")
+        log.debug("document_received", dispute_id=dispute_id, size=len(content))
         fields = await documents.extract(self.settings, self._llm, content)
         printed = fields["order_reference"].strip().upper()
         # Code decides this, so a document from another order cannot pass as evidence unnoticed.
         fields["matches_order"] = printed == dispute["order_id"].upper()
+        log.debug(
+            "document_read",
+            dispute_id=dispute_id,
+            document_type=fields["document_type"],
+            matches_order=fields["matches_order"],
+        )
         digest = hashlib.sha256(content).hexdigest()[:12]
         record_id = f"document:{dispute['order_id']}-{digest}"
         await repository.add_record(
@@ -192,6 +217,7 @@ class CopilotService:
         started = time.perf_counter()
         status = "error"
         before = await self._tokens(config)
+        log.debug("graph_run_started", resume=isinstance(graph_input, Command))
         yield {"type": "started", "run_id": run["id"]}
         try:
             async with asyncio.timeout(self.settings.run_timeout_seconds):
@@ -200,7 +226,10 @@ class CopilotService:
                 ):
                     for step in update:
                         if not step.startswith("__"):
+                            log.debug("graph_step_done", step=step)
                             yield {"type": "step", "step": step}
+                        elif step == "__interrupt__":
+                            log.debug("graph_paused_for_review")
                 snapshot = await self._graph.aget_state(config)
             fresh = await repository.get_dispute(self._pool, principal.tenant, dispute["id"])
             view = _view(fresh, run, snapshot)

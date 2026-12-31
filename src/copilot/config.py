@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     environment: Literal["dev", "test", "production"] = "dev"
-    log_level: str = "INFO"
+    log_level: str = "INFO"  # DEBUG logs each workflow step, tool call and routing decision
 
     database_url: SecretStr = SecretStr("postgresql://copilot:copilot@localhost:5432/copilot")
     redis_url: str = "redis://localhost:6379/0"

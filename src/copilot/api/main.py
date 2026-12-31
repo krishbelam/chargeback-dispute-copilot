@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import aclosing, asynccontextmanager
 from datetime import date
@@ -119,13 +120,21 @@ def create_app(settings: Settings | None = None, llm: BaseChatModel | None = Non
         request_id = uuid4().hex
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(request_id=request_id)
+        started = time.perf_counter()
+        log.debug("request_started", method=request.method, path=request.url.path)
         response: Response = await call_next(request)
+        log.debug(
+            "request_finished",
+            status=response.status_code,
+            ms=round((time.perf_counter() - started) * 1000),
+        )
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         return response
 
     def error(status: int, detail: str, headers: dict[str, str] | None = None) -> JSONResponse:
+        log.debug("request_rejected", status=status, reason=detail)
         return JSONResponse({"detail": detail}, status, headers)
 
     @app.exception_handler(LimitExceeded)

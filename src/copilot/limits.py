@@ -6,11 +6,14 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import structlog
 from redis.asyncio import Redis
 from redis.exceptions import LockError
 
 from copilot.config import Settings
 from copilot.security import Principal
+
+log = structlog.get_logger()
 
 
 class LimitExceeded(Exception):
@@ -57,7 +60,9 @@ class Limits:
         timeout = self._settings.run_timeout_seconds + 30
         lock = self._redis.lock(f"lock:dispute:{tenant}:{dispute_id}", timeout=timeout)
         if not await lock.acquire(blocking=False):
+            log.debug("dispute_busy", dispute_id=dispute_id)
             raise DisputeBusy
+        log.debug("dispute_locked", dispute_id=dispute_id, timeout=timeout)
         try:
             yield
         finally:

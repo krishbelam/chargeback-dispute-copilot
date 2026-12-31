@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 import structlog
@@ -27,6 +28,7 @@ class ToolGateway:
         service = Principal(tenant="system", user="schema-loader", role="analyst")
         client = self._client(mint_tool_token(self._settings, service, "none"))
         self._tools = {tool.name: tool for tool in await client.get_tools()}
+        log.debug("mcp_tools_loaded", tools=sorted(self._tools))
         if SUBMIT not in self._tools:
             raise RuntimeError("the MCP server does not offer the submit tool")
 
@@ -47,6 +49,7 @@ class ToolGateway:
         """Run one tool and return (text, succeeded). It never raises."""
         allowed = {t.name for t in self.read_tools}
         if name not in allowed and not (name == SUBMIT and approved_by):
+            log.debug("tool_refused", tool=name, reason="not offered to the model")
             return f"tool {name!r} is not available", False
         token = mint_tool_token(
             self._settings,
@@ -55,6 +58,7 @@ class ToolGateway:
             approved_action=action_digest(name, args) if approved_by else None,
             approved_by=approved_by,
         )
+        started = time.perf_counter()
         try:
             async with self._client(token).session("disputes") as session:
                 result = await session.call_tool(name, args)
@@ -64,6 +68,13 @@ class ToolGateway:
             log.exception("mcp_call_failed", tool=name)
             text, succeeded = "the tool service is unavailable", False
         TOOL_CALLS.labels(name, "ok" if succeeded else "error").inc()
+        log.debug(
+            "mcp_call",
+            tool=name,
+            ok=succeeded,
+            approved=bool(approved_by),
+            ms=round((time.perf_counter() - started) * 1000),
+        )
         return text, succeeded
 
     def _client(self, token: str) -> MultiServerMCPClient:

@@ -18,6 +18,7 @@ import asyncio
 import operator
 from typing import Annotated, Any, TypedDict
 
+import structlog
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -33,6 +34,7 @@ from copilot.llm import case_block
 from copilot.security import Principal
 from copilot.telemetry import DRAFT_ISSUES
 
+log = structlog.get_logger()
 # After the limit the model may ask this many more times. Those calls are refused.
 _GRACE_CALLS = 8
 
@@ -70,7 +72,18 @@ def build_graph(
         opening: list[AnyMessage] = []
         if not messages:
             opening = [HumanMessage(case_block({"dispute": state["dispute"]}))]
+        log.debug(
+            "investigate_started",
+            messages=len(messages),
+            tool_calls_used=state.get("tool_calls_used", 0),
+        )
         reply = await investigator.ainvoke([SystemMessage(INVESTIGATE), *messages, *opening])
+        log.debug(
+            "investigate_replied",
+            wants_tools=[c["name"] for c in getattr(reply, "tool_calls", [])],
+            stop_reason=_stop_reason(reply),
+            tokens=_tokens(reply),
+        )
         return {"messages": [*opening, reply], "tokens": _tokens(reply)}
 
     def after_investigate(state: CaseState) -> str:
@@ -79,7 +92,15 @@ def build_graph(
         # A reply that was cut off can hold incomplete calls, so none of them runs.
         cut_off = _stop_reason(last) in {"max_tokens", "refusal"}
         over = state.get("tool_calls_used", 0) >= max_tool_calls + _GRACE_CALLS
-        return "tools" if calls and not cut_off and not over else "draft"
+        route = "tools" if calls and not cut_off and not over else "draft"
+        log.debug(
+            "route_after_investigate",
+            next=route,
+            tool_calls=len(calls),
+            cut_off=cut_off,
+            over_limit=over,
+        )
+        return route
 
     async def tools(state: CaseState) -> dict[str, Any]:
         principal = Principal(**state["principal"])  # type: ignore[arg-type]
@@ -95,6 +116,7 @@ def build_graph(
                     principal, state["dispute"]["id"], call["name"], call["args"]
                 )
             status = "success" if ok else "error"
+            log.debug("tool_result", tool=call["name"], args=call["args"], ok=ok, chars=len(text))
             return ToolMessage(text, name=call["name"], tool_call_id=call["id"], status=status)
 
         results = await asyncio.gather(*(run(i, call) for i, call in enumerate(calls)))
@@ -103,6 +125,13 @@ def build_graph(
             records, sections = parse_result(result.text)
             evidence |= records
             policies |= sections
+        log.debug(
+            "evidence_collected",
+            new_evidence=sorted(evidence.keys() - state.get("evidence", {}).keys()),
+            new_policies=sorted(policies.keys() - state.get("policies", {}).keys()),
+            evidence_total=len(evidence),
+            tool_calls_used=used + len(results),
+        )
         return {
             "messages": results,
             "evidence": evidence,
@@ -122,8 +151,22 @@ def build_graph(
             case["previous_draft"] = state.get("draft")
             case["verifier_issues"] = [i["message"] for i in state.get("issues", [])]
             case["reviewer_comment"] = state.get("comment", "")
+        log.debug(
+            "draft_started",
+            attempt=state.get("drafts_made", 0) + 1,
+            evidence=len(case["evidence"]),
+            playbook=len(case["playbook"]),
+            fixing_issues=len(case.get("verifier_issues", [])),
+            has_reviewer_comment=bool(case.get("reviewer_comment")),
+        )
         result: Any = await writer.ainvoke([SystemMessage(DRAFT), HumanMessage(case_block(case))])
         parsed = result["parsed"]
+        log.debug(
+            "draft_returned",
+            decision=parsed.decision if isinstance(parsed, Draft) else None,
+            claims=len(parsed.claims) if isinstance(parsed, Draft) else 0,
+            tokens=_tokens(result["raw"]),
+        )
         return {
             "draft": parsed.model_dump() if isinstance(parsed, Draft) else None,
             "drafts_made": state.get("drafts_made", 0) + 1,
@@ -143,17 +186,31 @@ def build_graph(
             )
         for issue in issues:
             DRAFT_ISSUES.labels(issue.code).inc()
+        log.debug(
+            "draft_verified",
+            passed=not issues,
+            issues=[f"{i.code}: {i.message}" for i in issues],
+        )
         found: dict[str, Any] = {"issues": [i.model_dump() for i in issues]}
         if "first_draft_issues" not in state:
             found["first_draft_issues"] = len(issues)
         return found
 
     def after_check(state: CaseState) -> str:
-        return "draft" if state["issues"] and state["drafts_made"] < max_drafts else "review"
+        route = "draft" if state["issues"] and state["drafts_made"] < max_drafts else "review"
+        log.debug(
+            "route_after_verify",
+            next=route,
+            issues=len(state["issues"]),
+            drafts_made=state["drafts_made"],
+            max_drafts=max_drafts,
+        )
+        return route
 
     async def review(state: CaseState) -> dict[str, Any]:
         # interrupt() re-runs this node on resume, so it must stay free of side effects.
         action = interrupt({"dispute_id": state["dispute"]["id"]})
+        log.debug("review_resumed", action=action["action"], by=action["by"])
         update: dict[str, Any] = {"action": action, "submit_error": ""}
         if action["action"] == "revise":
             update |= {"comment": action["comment"], "drafts_made": 0}
@@ -171,9 +228,16 @@ def build_graph(
             "evidence_ids": evidence_ids,
         }
         principal = Principal(**state["principal"])  # type: ignore[arg-type]
+        log.debug(
+            "submit_started",
+            decision=approved.decision,
+            evidence_ids=evidence_ids,
+            approved_by=state["action"]["by"],
+        )
         text, ok = await gateway.call(
             principal, state["dispute"]["id"], SUBMIT, args, approved_by=state["action"]["by"]
         )
+        log.debug("submit_finished", ok=ok, result=text[:200])
         return {"submission": {"result": text}} if ok else {"submit_error": text}
 
     def after_submit(state: CaseState) -> str:

@@ -55,6 +55,21 @@ docker compose --profile observability up --build --detach --wait
 
 Grafana is on port 3000, Prometheus on 9090 and Jaeger on 16686.
 
+### Follow a run in the logs
+
+Set `LOG_LEVEL=DEBUG` in `.env`, run the `up` command again, then:
+
+```bash
+docker compose logs -f api mcp
+```
+
+Each step of a run is one JSON line, tagged with `request_id`, `dispute_id` and `run_id`:
+`analysis_started`, `investigate_replied` (which tools the model asked for), `mcp_call` and
+`records_loaded`, `route_after_investigate`, `draft_returned`, `draft_verified` (with any issues),
+`route_after_verify`, `graph_paused_for_review`, and after a review `review_resumed` and
+`submit_approved` on the MCP server. The logs hold ids, counts and decisions, never letter text,
+card numbers or tokens. Local models are slow, so raise `RUN_TIMEOUT_SECONDS` (default 300) for them.
+
 ## How it works
 
 ```mermaid

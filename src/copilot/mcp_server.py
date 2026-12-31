@@ -55,7 +55,8 @@ class BearerAuth:
                 scope.setdefault("state", {})["claims"] = verify_tool_token(
                     self._settings, request.headers.get("authorization")
                 )
-            except AuthError:
+            except AuthError as exc:
+                log.warning("mcp_token_rejected", path=scope["path"], reason=str(exc))
                 await JSONResponse({"error": "unauthorized"}, 401)(scope, receive, send)
                 return
         await self._app(scope, receive, send)
@@ -95,6 +96,12 @@ def build_server(settings: Settings, resources: Resources) -> FastMCP:
         async def load() -> Result:
             rows = await repository.get_records(
                 resources.pool, claims["tenant"], claims["dispute"], list(kinds)
+            )
+            log.debug(
+                "records_loaded",
+                dispute=claims["dispute"],
+                kinds=kinds,
+                ids=[row["id"] for row in rows],
             )
             return {"records": [redact_values(row)[0] for row in rows]}
 
@@ -141,6 +148,7 @@ def build_server(settings: Settings, resources: Resources) -> FastMCP:
 
         async def run() -> Result:
             found = await retrieval.search(resources.pool, resources.embedder, query)
+            log.debug("playbook_searched", query=query, found=[f["source_id"] for f in found])
             return {"sections": found}
 
         return await _guarded(run())
@@ -158,7 +166,14 @@ def build_server(settings: Settings, resources: Resources) -> FastMCP:
         # The workflow already waits for a person. Checking again here means that a bug or a
         # compromised API process still cannot send something nobody approved.
         if claims.get("act") != action_digest("submit_response", arguments):
+            log.warning("submit_refused", dispute=claims["dispute"], reason="no matching approval")
             raise ToolError("this response was not approved")
+        log.debug(
+            "submit_approved",
+            dispute=claims["dispute"],
+            prepared_by=claims["sub"],
+            approved_by=claims["approved_by"],
+        )
         return await _guarded(
             repository.submit(
                 resources.pool,

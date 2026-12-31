@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import os
 import statistics
 import sys
@@ -20,6 +21,8 @@ import warnings
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+import structlog
 
 from copilot.config import Settings, get_settings
 from copilot.scenarios import Case, build_cases
@@ -162,6 +165,8 @@ async def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("evals/results/latest.json"))
     args = parser.parse_args()
     os.environ.setdefault("RAGAS_DO_NOT_TRACK", "true")
+    # Keep the report readable. The API and MCP logs show each step of a run.
+    structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(logging.WARNING))
 
     settings = get_settings().model_copy(
         update={"rate_limit_per_minute": 100_000, "tenant_daily_token_budget": 10**12}
