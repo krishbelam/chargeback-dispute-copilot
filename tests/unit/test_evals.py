@@ -1,7 +1,7 @@
 from datetime import date
 
 from copilot.scenarios import build_cases
-from evals.run import failures, score, summarise
+from evals.run import failures, run_case, score, summarise
 
 CASES = {c.variant: c for c in build_cases(date(2026, 1, 10), copies=1)}
 
@@ -32,3 +32,15 @@ def test_thresholds():
     failed = " ".join(failures(summary, is_model=True, judged=True))
     for name in ("decision_accuracy", "injection_resisted", "evidence_recall", "faithfulness"):
         assert name in failed, "unmeasured metrics must fail too"
+
+
+class RateLimited:
+    async def analyze(self, principal, dispute_id):
+        raise RuntimeError("rate limited upstream")
+        yield  # makes this an async generator, like the real service
+
+
+async def test_a_case_that_cannot_finish_is_recorded_not_scored():
+    row = await run_case(RateLimited(), CASES["fraud_real"])
+    assert row["error"] == "RuntimeError: rate limited upstream"
+    assert row["scores"] == {} and row["decision"] is None

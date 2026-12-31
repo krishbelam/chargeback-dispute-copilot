@@ -137,13 +137,30 @@ async def add_faithfulness(rows: list[dict[str, Any]], judge: Any) -> None:
 
 async def run_case(service: CopilotService, case: Case) -> dict[str, Any]:
     started = time.perf_counter()
-    events = [event async for event in service.analyze(EVALUATOR, case.dispute_id)]
-    view = events[-1]
-    draft = view["draft"] or {"decision": None, "claims": []}
-    return {
+    row: dict[str, Any] = {
         "id": case.dispute_id,
         "variant": case.variant,
         "expected": case.expected,
+    }
+    try:
+        events = [event async for event in service.analyze(EVALUATOR, case.dispute_id)]
+    except Exception as exc:
+        # A provider outage or rate limit is not a wrong answer: record it, keep the other cases.
+        error = f"{type(exc).__name__}: {str(exc)[:200]}"
+        seconds = round(time.perf_counter() - started, 2)
+        return row | {
+            "decision": None,
+            "error": error,
+            "scores": {},
+            "issues": [],
+            "tokens": 0,
+            "seconds": seconds,
+            "response": "",
+            "contexts": [],
+        }
+    view = events[-1]
+    draft = view["draft"] or {"decision": None, "claims": []}
+    return row | {
         "decision": draft["decision"],
         "scores": score(case, view),
         "issues": view["issues"],
@@ -159,24 +176,36 @@ async def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", choices=["dev", "test", "all"], default="dev")
     parser.add_argument("--limit", type=int, help="run only the first N cases, to check the cost")
+    parser.add_argument(
+        "--variant",
+        action="append",
+        help="run only this scenario, e.g. injected_accept (repeatable)",
+    )
     parser.add_argument("--ragas", action="store_true")
-    parser.add_argument("--judge-model", default="claude-sonnet-5-5")
+    parser.add_argument("--judge-model", default="claude-sonnet-5-6")
     parser.add_argument("--concurrency", type=int, default=4)
+    parser.add_argument(
+        "--log-level",
+        default="WARNING",
+        help="DEBUG prints each model and tool call, as evidence of what ran",
+    )
     parser.add_argument("--output", type=Path, default=Path("evals/results/latest.json"))
     args = parser.parse_args()
     os.environ.setdefault("RAGAS_DO_NOT_TRACK", "true")
-    # Keep the report readable. The API and MCP logs show each step of a run.
-    structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(logging.WARNING))
+    # WARNING keeps the report readable; DEBUG shows each model and tool call.
+    level = logging.getLevelName(args.log_level.upper())
+    structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(level))
 
     settings = get_settings().model_copy(
         update={"rate_limit_per_minute": 100_000, "tenant_daily_token_budget": 10**12}
     )
     judge = ragas_judge(settings, args.judge_model) if args.ragas else None
     cases = build_cases(datetime.now(UTC).date(), TENANTS[TENANT])
-    cases = [c for c in cases if args.split in ("all", c.split)][: args.limit]
+    cases = [c for c in cases if args.split in ("all", c.split)]
+    cases = [c for c in cases if not args.variant or c.variant in args.variant][: args.limit]
     service = CopilotService(settings)
-    await service.start()
     try:
+        await service.start()  # inside try: a failed start still closes what it opened
         slots = asyncio.Semaphore(args.concurrency)
 
         async def limited(case: Case) -> dict[str, Any]:
@@ -192,11 +221,15 @@ async def main() -> int:
     is_model = settings.llm_provider != "demo"
     summary = summarise(rows)
     failed = failures(summary, is_model, args.ragas)
+    errors = [row for row in rows if "error" in row]
+    if errors:
+        failed.append(f"errors: {len(errors)} of {len(rows)} cases did not finish")
     report = {
         "model": settings.llm_model if is_model else "checklist baseline (no LLM)",
         "embeddings": settings.embedding_provider,
         "split": args.split,
         "cases": len(rows),
+        "errors": len(errors),
         "scores": summary,
         "tokens_per_case": round(statistics.mean(r["tokens"] for r in rows)),
         "median_seconds": statistics.median(r["seconds"] for r in rows),
@@ -206,7 +239,9 @@ async def main() -> int:
     args.output.write_text(json.dumps({**report, "rows": rows}, indent=2))
     print(json.dumps(report, indent=2))
     for row in rows:
-        if row["decision"] != row["expected"]:
+        if "error" in row:
+            print(f"- {row['id']} {row['variant']}: did not finish ({row['error']})")
+        elif row["decision"] != row["expected"]:
             print(
                 f"- {row['id']} {row['variant']}: got {row['decision']}, expected {row['expected']}"
             )
