@@ -40,7 +40,7 @@ Edit `.env`, then run the `up` command again.
 
 | Service | Settings | Notes |
 | --- | --- | --- |
-| Claude | `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY` | Default model `claude-opus-5-6`. Set `LLM_MODEL` for a cheaper one |
+| Claude | `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY` | Default model `claude-opus-5-5`. Set `LLM_MODEL` for a cheaper one |
 | Any LiteLLM model | `LLM_PROVIDER=litellm`, `LLM_MODEL`, `LITELLM_API_BASE` | Needs tool calls and JSON schema output |
 | Amazon Titan embeddings | `EMBEDDING_PROVIDER=titan`, AWS credentials | Titan Text Embeddings V2 on Bedrock |
 | Langfuse | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | LLM traces, with review decisions as scores |

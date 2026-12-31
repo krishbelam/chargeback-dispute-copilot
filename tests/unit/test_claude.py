@@ -34,7 +34,7 @@ async def test_investigator_request(claude, settings):
     reply = await llm.ainvoke(history)
     assert reply.tool_calls[0]["name"] == "get_delivery"
     _, headers, body = claude.requests[0]
-    assert body["model"] == "claude-opus-5-6"
+    assert body["model"] == "claude-opus-5-5"
     assert body["thinking"] == {"type": "adaptive"}
     assert body["output_config"] == {"effort": "medium"}
     assert body["cache_control"] == {"type": "ephemeral"}
@@ -89,7 +89,7 @@ async def test_documents_are_sent_as_files(claude, settings, tmp_path):
 
 
 async def test_ragas_runs_with_safe_requests(claude, settings):
-    judge = ragas_judge(settings, "claude-sonnet-5-6")
+    judge = ragas_judge(settings, "claude-sonnet-5-5")
     claude.replies = [
         '{"statements": ["It was delivered."]}',
         '{"statements": [{"statement": "It was delivered.", "reason": "r", "verdict": 1}]}',

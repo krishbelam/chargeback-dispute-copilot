@@ -157,7 +157,7 @@ async def main() -> int:
     parser.add_argument("--split", choices=["dev", "test", "all"], default="dev")
     parser.add_argument("--limit", type=int, help="run only the first N cases, to check the cost")
     parser.add_argument("--ragas", action="store_true")
-    parser.add_argument("--judge-model", default="claude-sonnet-5-6")
+    parser.add_argument("--judge-model", default="claude-sonnet-5-5")
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--output", type=Path, default=Path("evals/results/latest.json"))
     args = parser.parse_args()

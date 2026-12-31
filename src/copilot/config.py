@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     # LLM. "demo" needs no key: a small rule-based stand-in for local runs and CI.
     llm_provider: Literal["demo", "anthropic", "litellm"] = "demo"
-    llm_model: str = "claude-opus-5-6"
+    llm_model: str = "claude-opus-5-5"
     llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     llm_max_tokens: int = 16_000
     llm_timeout_seconds: float = 120.0
