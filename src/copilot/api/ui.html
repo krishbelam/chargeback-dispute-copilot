@@ -1,131 +1,539 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chargeback Dispute Copilot</title>
-<style>
-  :root { color-scheme: light dark; --line: light-dark(#d5d9de, #3a4048); --soft: light-dark(#59636e, #a2abb5);
-          --accent: light-dark(#1b4f8f, #8ab8f0); --bad: light-dark(#a3261c, #f2998f); --panel: light-dark(#f4f6f8, #1f242a); }
-  * { box-sizing: border-box; }
-  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 1rem 1.25rem 3rem; }
-  header { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; margin-bottom: 1rem; }
-  h1 { font-size: 1.2rem; margin: 0 auto 0 0; } h2 { font-size: 1.1rem; margin: 0 0 .25rem; } h3 { font-size: .95rem; margin: 1.25rem 0 .25rem; }
-  main { display: grid; grid-template-columns: minmax(15rem, 20rem) 1fr; gap: 1.5rem; }
-  @media (max-width: 48rem) { main { grid-template-columns: 1fr; } }
-  input, button, textarea { font: inherit; padding: .4rem .7rem; border: 1px solid var(--line); border-radius: 6px; }
-  button { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .5; }
-  button.primary { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  #list { display: flex; flex-direction: column; gap: .35rem; max-height: 80vh; overflow: auto; }
-  #list button { text-align: left; } #list button[aria-current=true] { border-color: var(--accent); background: var(--panel); }
-  .soft { color: var(--soft); font-size: .88rem; } .bad { color: var(--bad); }
-  .letter, details pre { background: var(--panel); border-radius: 6px; padding: .75rem 1rem; white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0; }
-  .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; } textarea { width: 100%; min-height: 3.5rem; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Chargeback Dispute Copilot</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-soft: #f8faff;
+      --ink: #17233b;
+      --muted: #68758b;
+      --line: #e4e9f2;
+      --navy: #172b4d;
+      --blue: #356ae6;
+      --blue-soft: #edf3ff;
+      --teal: #0d9488;
+      --teal-soft: #e8f8f5;
+      --amber: #b7791f;
+      --amber-soft: #fff6e5;
+      --red: #c2414b;
+      --red-soft: #fff0f1;
+      --green: #16845b;
+      --green-soft: #eaf8f1;
+      --shadow: 0 10px 30px rgba(25, 42, 75, .06);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    .topbar {
+      position: sticky; top: 0; z-index: 5;
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      padding: 15px clamp(18px, 3vw, 42px);
+      background: rgba(255,255,255,.94);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(12px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 220px; }
+    .brand-mark {
+      width: 40px; height: 40px; display: grid; place-items: center;
+      border-radius: 13px; color: white; font-weight: 800; font-size: 17px;
+      background: linear-gradient(145deg, #477df2, #2348a8);
+      box-shadow: 0 6px 14px rgba(53,106,230,.22);
+    }
+    .brand h1 { margin: 0; font-size: 15px; letter-spacing: -.2px; }
+    .brand p { margin: 1px 0 0; color: var(--muted); font-size: 11px; }
+    .toolbar { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 9px; }
+    .api-wrap { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .api-wrap input {
+      width: min(290px, 35vw); min-width: 170px; padding: 9px 11px;
+      border: 1px solid var(--line); border-radius: 9px; outline: none; background: var(--surface-soft);
+    }
+    input:focus, textarea:focus { border-color: #8baaf5; box-shadow: 0 0 0 3px rgba(53,106,230,.10); outline: none; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 9px 13px; border: 1px solid var(--line); border-radius: 9px;
+      background: white; color: var(--ink); font-weight: 650; transition: .15s ease;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); border-color: #bdc9dc; }
+    .btn-primary { background: var(--blue); border-color: var(--blue); color: white; box-shadow: 0 5px 12px rgba(53,106,230,.16); }
+    .btn-primary:hover:not(:disabled) { background: #285bd0; border-color: #285bd0; }
+    .btn-danger { color: var(--red); border-color: #f0c9cd; background: #fffafa; }
+    .page { max-width: 1600px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 42px) 48px; }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+    .eyebrow { margin: 0 0 5px; color: var(--blue); font-size: 11px; font-weight: 800; letter-spacing: 1.15px; text-transform: uppercase; }
+    .page-heading h2 { margin: 0; font-size: clamp(22px, 2.3vw, 29px); letter-spacing: -.8px; }
+    .page-heading p { margin: 5px 0 0; color: var(--muted); }
+    .connection { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 7px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #aab5c6; display: inline-block; }
+    .dot.live { background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 13px; margin-bottom: 20px; }
+    .metric {
+      padding: 16px 18px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 14px; box-shadow: var(--shadow); min-height: 102px;
+    }
+    .metric-top { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px; }
+    .metric-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: var(--blue-soft); color: var(--blue); font-weight: 800; }
+    .metric strong { display: block; margin-top: 8px; font-size: 25px; line-height: 1.1; letter-spacing: -.7px; }
+    .workspace { display: grid; grid-template-columns: minmax(270px, 340px) minmax(0,1fr); gap: 18px; align-items: start; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+    .sidebar { overflow: hidden; }
+    .sidebar-head { padding: 17px 18px 13px; border-bottom: 1px solid var(--line); }
+    .sidebar-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sidebar-title h3 { margin: 0; font-size: 14px; }
+    .count { color: var(--blue); background: var(--blue-soft); border-radius: 20px; padding: 2px 8px; font-size: 11px; font-weight: 750; }
+    .search { width: 100%; margin-top: 12px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-soft); }
+    #list { display: flex; flex-direction: column; gap: 7px; max-height: 68vh; overflow: auto; padding: 10px; }
+    .dispute-item {
+      display: block; width: 100%; padding: 12px; text-align: left; color: var(--ink);
+      background: white; border: 1px solid transparent; border-radius: 11px;
+    }
+    .dispute-item:hover { background: var(--surface-soft); border-color: var(--line); }
+    .dispute-item[aria-current="true"] { background: var(--blue-soft); border-color: #c8d8ff; box-shadow: inset 3px 0 var(--blue); }
+    .item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .item-id { font-size: 12px; font-weight: 800; letter-spacing: .1px; }
+    .item-amount { margin-top: 5px; font-size: 16px; font-weight: 750; letter-spacing: -.3px; }
+    .item-reason { margin-top: 2px; color: var(--muted); font-size: 12px; text-transform: capitalize; }
+    .item-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; color: var(--muted); font-size: 11px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 30px; padding: 4px 8px; font-size: 10px; font-weight: 800; letter-spacing: .25px; text-transform: uppercase; white-space: nowrap; }
+    .pill-blue { color: #2858bd; background: var(--blue-soft); }
+    .pill-green { color: var(--green); background: var(--green-soft); }
+    .pill-amber { color: var(--amber); background: var(--amber-soft); }
+    .pill-red { color: var(--red); background: var(--red-soft); }
+    .pill-neutral { color: #657187; background: #eef1f6; }
+    .case-panel { padding: clamp(17px, 2.2vw, 26px); min-height: 430px; }
+    .empty { min-height: 350px; display: grid; place-items: center; text-align: center; color: var(--muted); }
+    .empty-icon { width: 54px; height: 54px; display: grid; place-items: center; margin: 0 auto 13px; border-radius: 16px; background: var(--blue-soft); color: var(--blue); font-size: 24px; }
+    .case-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 15px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+    .case-header h2 { margin: 0; font-size: 21px; letter-spacing: -.5px; overflow-wrap: anywhere; }
+    .case-subtitle { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+    .case-id { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+    .section { margin-top: 20px; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+    .section-head h3 { margin: 0; font-size: 14px; }
+    .section-hint { color: var(--muted); font-size: 11px; }
+    .facts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 9px; }
+    .fact { padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); min-width: 0; }
+    .fact span { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .65px; font-weight: 750; }
+    .fact strong { display: block; margin-top: 4px; font-size: 13px; overflow-wrap: anywhere; }
+    .claim { padding: 14px 16px; border-left: 3px solid #e4a33a; border-radius: 0 10px 10px 0; background: var(--amber-soft); color: #654817; }
+    .claim-label { margin-bottom: 5px; color: #9a6819; font-size: 10px; font-weight: 850; text-transform: uppercase; letter-spacing: .8px; }
+    .claim p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .recommendation { padding: 17px; border: 1px solid #cbd9ff; border-radius: 13px; background: linear-gradient(135deg, #f3f6ff, #fbfcff); }
+    .recommendation-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .recommendation-label { color: #4265b5; font-size: 10px; font-weight: 850; text-transform: uppercase; letter-spacing: .85px; }
+    .decision { margin: 6px 0 0; font-size: 19px; font-weight: 800; text-transform: capitalize; letter-spacing: -.35px; }
+    .recommendation p { margin: 10px 0 0; color: #3f4d68; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .subgrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+    .info-card { padding: 14px; border: 1px solid var(--line); border-radius: 11px; min-width: 0; }
+    .info-card h4 { margin: 0 0 9px; font-size: 12px; }
+    .info-card ul { margin: 0; padding-left: 18px; color: var(--muted); }
+    .info-card li + li { margin-top: 5px; }
+    .issue-list { display: grid; gap: 7px; }
+    .issue { padding: 10px 12px; color: #9e343d; background: var(--red-soft); border: 1px solid #f4d5d8; border-radius: 9px; }
+    .letter { padding: 17px; border: 1px solid var(--line); border-radius: 11px; background: #fcfdff; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; color: #34415a; }
+    details { border: 1px solid var(--line); border-radius: 10px; background: #fbfcfe; overflow: hidden; }
+    details + details { margin-top: 8px; }
+    summary { padding: 12px 14px; cursor: pointer; color: #34415a; font-weight: 700; font-size: 12px; }
+    summary:hover { background: var(--surface-soft); }
+    pre { margin: 0; padding: 14px; border-top: 1px solid var(--line); background: #f6f8fc; color: #46536b; font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 380px; overflow: auto; }
+    .review-box { padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
+    .review-box label { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 750; }
+    textarea { width: 100%; min-height: 76px; resize: vertical; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: white; }
+    .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--line); }
+    .upload-label { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; border: 1px dashed #aab9d2; border-radius: 9px; color: #405675; background: #f8faff; font-weight: 700; cursor: pointer; }
+    .upload-label input { display: none; }
+    .notice { margin: 0 0 13px; padding: 10px 12px; border-radius: 9px; font-size: 12px; }
+    .notice-error { color: #9e343d; background: var(--red-soft); border: 1px solid #f4d5d8; }
+    .notice-info { color: #3159a7; background: var(--blue-soft); border: 1px solid #d8e3ff; }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+    .footer-note { margin-top: 18px; color: #8994a7; font-size: 11px; text-align: center; }
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 280px minmax(0,1fr); }
+      .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .facts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width: 720px) {
+      .topbar { position: static; align-items: flex-start; flex-direction: column; }
+      .toolbar { width: 100%; justify-content: flex-start; }
+      .api-wrap { flex: 1; }
+      .api-wrap input { width: 100%; min-width: 0; }
+      .page-heading { align-items: flex-start; flex-direction: column; }
+      .workspace { grid-template-columns: 1fr; }
+      #list { max-height: 310px; }
+      .subgrid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 430px) {
+      .metrics { gap: 8px; }
+      .metric { padding: 12px; min-height: 90px; }
+      .metric strong { font-size: 21px; }
+      .facts { gap: 7px; }
+      .case-header { flex-direction: column; }
+    }
+  </style>
 </head>
 <body>
-<header>
-  <h1>Chargeback Dispute Copilot</h1>
-  <label>API key <input id="key" type="password" autocomplete="off"></label>
-  <button id="load" class="primary">Load disputes</button>
-</header>
-<main>
-  <nav id="list" aria-label="Disputes"></nav>
-  <section id="case" aria-live="polite"><p class="soft">Enter an API key and load the disputes.</p></section>
-</main>
-<script>
-const $ = (id) => document.getElementById(id);
-let current = null;
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">C</div>
+      <div>
+        <h1>Chargeback Copilot</h1>
+        <p>Dispute operations workspace</p>
+      </div>
+    </div>
+    <div class="toolbar">
+      <label class="api-wrap">API key
+        <input id="key" type="password" autocomplete="off" placeholder="Enter your API key" aria-label="API key">
+      </label>
+      <button id="load" class="btn btn-primary" type="button"><span aria-hidden="true">↻</span> Load disputes</button>
+    </div>
+  </header>
 
-// Text is only ever set through textContent: model output and customer text are never HTML.
-function el(tag, text, props = {}) {
-  const node = Object.assign(document.createElement(tag), props);
-  if (text !== undefined && text !== null) node.textContent = text;
-  return node;
-}
+  <div class="page">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">Operations overview</p>
+        <h2>Dispute management</h2>
+        <p>Review cases, inspect AI recommendations, and manage evidence.</p>
+      </div>
+      <div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-label">Not connected</span></div>
+    </div>
 
-async function call(path, options = {}) {
-  const headers = { "X-API-Key": $("key").value, ...options.headers };
-  const response = await fetch(path, { ...options, headers });
-  const data = await response.json();
-  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "invalid request");
-  return data;
-}
-const post = (path, body) => call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+    <section class="metrics" aria-label="Dispute summary">
+      <div class="metric"><div class="metric-top"><span>Total disputes loaded</span><span class="metric-icon">▤</span></div><strong id="metric-total">—</strong></div>
+      <div class="metric"><div class="metric-top"><span>Not yet submitted</span><span class="metric-icon">◷</span></div><strong id="metric-review">—</strong></div>
+      <div class="metric"><div class="metric-top"><span>Submitted</span><span class="metric-icon">✓</span></div><strong id="metric-submitted">—</strong></div>
+      <div class="metric"><div class="metric-top"><span>Needs attention</span><span class="metric-icon">!</span></div><strong id="metric-attention">—</strong></div>
+    </section>
 
-async function run(label, action) {
-  const box = $("case");
-  const note = el("p", label, { className: "soft" });
-  box.prepend(note);
-  box.querySelectorAll("button").forEach((b) => (b.disabled = true));
-  try { await action(); } catch (error) {
-    note.textContent = error.message;
-    note.className = "bad";
-    box.querySelectorAll("button").forEach((b) => (b.disabled = b.dataset.off === "1"));
-  }
-}
+    <main class="workspace">
+      <aside class="panel sidebar" aria-label="Dispute list">
+        <div class="sidebar-head">
+          <div class="sidebar-title"><h3>Disputes</h3><span id="list-count" class="count">0 cases</span></div>
+          <input id="search" class="search" type="search" placeholder="Search by ID or reason…" aria-label="Search disputes">
+        </div>
+        <nav id="list" aria-label="Disputes">
+          <div class="empty" style="min-height:150px;padding:20px"><div><div class="empty-icon">⌕</div>Load disputes to get started.</div></div>
+        </nav>
+      </aside>
 
-async function loadList() {
-  const disputes = await call("/v1/disputes");
-  $("list").replaceChildren(...disputes.map((d) => {
-    const button = el("button");
-    button.append(el("strong", d.id), el("div", `${d.reason.replaceAll("_", " ")}, ${d.amount} ${d.currency}`),
-      el("div", d.submitted_decision ? `answered: ${d.submitted_decision}` : `${d.days_left} days left`, { className: "soft" }));
-    button.setAttribute("aria-current", d.id === current);
-    button.onclick = () => { current = d.id; run("Loading", async () => { show(await call(`/v1/disputes/${d.id}`)); await loadList(); }); };
-    return button;
-  }));
-}
+      <section id="case" class="panel case-panel" aria-live="polite">
+        <div class="empty">
+          <div>
+            <div class="empty-icon">✦</div>
+            <strong style="display:block;color:var(--ink);font-size:15px">Your review workspace is ready</strong>
+            <p>Enter your API key and load disputes. Select a case to inspect its details and AI analysis.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <p class="footer-note">Chargeback Dispute Copilot · AI-assisted review workspace</p>
+  </div>
 
-function show(view) {
-  const { dispute: d, draft } = view;
-  const path = `/v1/disputes/${d.id}`;
-  const box = $("case");
-  box.replaceChildren(el("h2", `${d.id}: ${d.reason.replaceAll("_", " ")}`),
-    el("p", `Order ${d.order_id}, ${d.amount} ${d.currency}. Respond by ${d.respond_by}. Status: ${view.status.replaceAll("_", " ")}.`, { className: "soft" }),
-    el("p", `Cardholder: "${d.cardholder_claim}"`));
-  if (view.submission) box.append(el("p", `${view.submission.submission}: ${view.submission.decision} sent.`));
-  if (draft) {
-    box.append(el("h3", `Recommendation: ${draft.decision.replaceAll("_", " ")}`), el("p", draft.rationale));
-    if (draft.missing.length) box.append(el("p", `Missing: ${draft.missing.join("; ")}`));
-    for (const issue of view.issues) box.append(el("p", `Open issue: ${issue.message}`, { className: "bad" }));
-    if (view.submit_error) box.append(el("p", `Sending failed: ${view.submit_error}`, { className: "bad" }));
-    box.append(el("h3", "Letter"), el("div", view.letter, { className: "letter" }));
-    const evidence = el("details");
-    evidence.append(el("summary", `Evidence read (${view.evidence.length}) and playbook (${view.playbook.length})`),
-      el("pre", JSON.stringify({ evidence: view.evidence, playbook: view.playbook.map((p) => p.source_id) }, null, 2)));
-    box.append(evidence);
-  }
-  const actions = el("div", null, { className: "actions" });
-  const add = (label, off, cls, action) => {
-    const button = el("button", label, { disabled: off, className: cls, onclick: () => run(`${label}...`, async () => { show(await action()); await loadList(); }) });
-    button.dataset.off = off ? "1" : "0";
-    actions.append(button);
-  };
-  if (view.status === "awaiting_review") {
-    const comment = el("textarea", "", { placeholder: "Comment for the writer (needed to ask for changes)", ariaLabel: "Comment" });
-    box.append(el("h3", "Review"), comment);
-    const review = (action) => post(`${path}/review`, { run_id: view.run_id, action, comment: comment.value });
-    add("Approve and send", !view.can_approve, "primary", () => review("approve"));
-    add("Ask for changes", false, "", () => review("revise"));
-    add("Dismiss", false, "", () => review("dismiss"));
-  }
-  if (view.status !== "submitted") {
-    add(view.status === "new" ? "Analyze" : "Analyze again", false, view.status === "new" ? "primary" : "", () => post(`${path}/analyze`));
-    const file = el("input", null, { type: "file", accept: ".pdf,.png,.jpg,.jpeg", ariaLabel: "Add a document" });
-    file.onchange = () => run("Reading the document", async () => {
-      const body = new FormData();
-      body.append("file", file.files[0]);
-      const record = await call(`${path}/documents`, { method: "POST", body });
-      show(view);
-      $("case").prepend(el("p", `Added ${record.document_type.replaceAll("_", " ")}${record.matches_order ? "" : " (for another order)"}. Run the analysis to use it.`));
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let current = null;
+    let disputesCache = [];
+
+    // Model output and customer-provided content are rendered as text, never as HTML.
+    function el(tag, text, props = {}) {
+      const node = Object.assign(document.createElement(tag), props);
+      if (text !== undefined && text !== null) node.textContent = text;
+      return node;
+    }
+
+    function money(amount, currency) {
+      return `${amount ?? "—"} ${currency ?? ""}`.trim();
+    }
+
+    function humanize(value) {
+      return String(value ?? "unknown").replaceAll("_", " ");
+    }
+
+    function statusClass(status) {
+      const s = String(status ?? "").toLowerCase();
+      if (s === "submitted" || s.includes("approve") || s === "won") return "pill-green";
+      if (s === "awaiting_review" || s.includes("pending") || s.includes("review")) return "pill-amber";
+      if (s.includes("fail") || s.includes("dismiss") || s.includes("error")) return "pill-red";
+      if (s === "new" || s.includes("draft")) return "pill-blue";
+      return "pill-neutral";
+    }
+
+    function statusPill(status) {
+      return el("span", humanize(status), { className: `pill ${statusClass(status)}` });
+    }
+
+    async function call(path, options = {}) {
+      const headers = { "X-API-Key": $("key").value, ...options.headers };
+      const response = await fetch(path, { ...options, headers });
+      let data;
+      try { data = await response.json(); }
+      catch { throw new Error(`Request failed (${response.status})`); }
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Invalid request");
+      return data;
+    }
+
+    const post = (path, body) => call(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body ?? {})
     });
-    actions.append(file);
-  }
-  box.append(actions);
-}
 
-$("load").onclick = () => run("Loading", async () => { await loadList(); $("case").replaceChildren(el("p", "Choose a dispute.", { className: "soft" })); });
-</script>
+    function setConnection(connected, label) {
+      $("connection-dot").classList.toggle("live", connected);
+      $("connection-label").textContent = label;
+    }
+
+    function showNotice(message, kind = "info") {
+      const box = $("case");
+      const notice = el("div", message, { className: `notice notice-${kind}` });
+      box.prepend(notice);
+    }
+
+    async function run(label, action) {
+      const box = $("case");
+      const note = el("p", `${label}…`, { className: "notice notice-info" });
+      box.prepend(note);
+      box.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      $("load").disabled = true;
+      try {
+        await action();
+        note.remove();
+      } catch (error) {
+        note.textContent = error.message || "Something went wrong.";
+        note.className = "notice notice-error";
+        box.querySelectorAll("button").forEach((b) => (b.disabled = b.dataset.off === "1"));
+      } finally {
+        $("load").disabled = false;
+      }
+    }
+
+    function updateMetrics(disputes) {
+      $("metric-total").textContent = disputes.length;
+      $("metric-review").textContent = disputes.filter(d => !d.submitted_decision).length;
+      $("metric-submitted").textContent = disputes.filter(d => Boolean(d.submitted_decision)).length;
+      $("metric-attention").textContent = disputes.filter(d => Number(d.days_left) <= 3 && !d.submitted_decision).length;
+      $("list-count").textContent = `${disputes.length} ${disputes.length === 1 ? "case" : "cases"}`;
+    }
+
+    function renderList() {
+      const query = $("search").value.trim().toLowerCase();
+      const filtered = disputesCache.filter(d =>
+        String(d.id).toLowerCase().includes(query) || humanize(d.reason).toLowerCase().includes(query)
+      );
+      $("list").replaceChildren(...filtered.map((d) => {
+        const button = el("button", null, { className: "dispute-item", type: "button" });
+        button.setAttribute("aria-current", String(d.id === current));
+        const top = el("div", null, { className: "item-top" });
+        top.append(el("span", d.id, { className: "item-id" }));
+        top.append(statusPill(d.submitted_decision ? "submitted" : (Number(d.days_left) <= 3 ? "due soon" : "open")));
+        const amount = el("div", money(d.amount, d.currency), { className: "item-amount" });
+        const reason = el("div", humanize(d.reason), { className: "item-reason" });
+        const foot = el("div", null, { className: "item-foot" });
+        foot.append(el("span", d.submitted_decision ? `Decision: ${humanize(d.submitted_decision)}` : "Awaiting action"));
+        foot.append(el("span", d.submitted_decision ? "Completed" : `${d.days_left} days left`));
+        button.append(top, amount, reason, foot);
+        button.onclick = () => {
+          current = d.id;
+          renderList();
+          run("Loading dispute", async () => show(await call(`/v1/disputes/${d.id}`)));
+        };
+        return button;
+      }));
+      if (!filtered.length) $("list").append(el("p", "No disputes match your search.", { className: "muted" }));
+    }
+
+    async function loadList() {
+      const disputes = await call("/v1/disputes");
+      disputesCache = disputes;
+      updateMetrics(disputes);
+      renderList();
+      setConnection(true, "Connected · data loaded");
+    }
+
+    function appendFact(container, label, value) {
+      const fact = el("div", null, { className: "fact" });
+      fact.append(el("span", label), el("strong", value ?? "—"));
+      container.append(fact);
+    }
+
+    function appendJsonDetails(parent, title, value) {
+      const details = el("details");
+      details.append(el("summary", title));
+      details.append(el("pre", JSON.stringify(value, null, 2)));
+      parent.append(details);
+    }
+
+    function show(view) {
+      const { dispute: d, draft } = view;
+      const path = `/v1/disputes/${d.id}`;
+      const box = $("case");
+      box.replaceChildren();
+
+      const header = el("div", null, { className: "case-header" });
+      const heading = el("div");
+      heading.append(
+        el("div", `CASE ${d.id}`, { className: "case-id" }),
+        el("h2", humanize(d.reason)),
+        el("p", `Order ${d.order_id} · Respond by ${d.respond_by}`, { className: "case-subtitle" })
+      );
+      header.append(heading, statusPill(view.status));
+      box.append(header);
+
+      const factsSection = el("section", null, { className: "section" });
+      factsSection.append(el("div", null, { className: "section-head" }));
+      factsSection.firstChild.append(el("h3", "Transaction overview"));
+      const facts = el("div", null, { className: "facts" });
+      appendFact(facts, "Dispute amount", money(d.amount, d.currency));
+      appendFact(facts, "Order ID", d.order_id);
+      appendFact(facts, "Response deadline", d.respond_by);
+      appendFact(facts, "Current status", humanize(view.status));
+      factsSection.append(facts);
+      box.append(factsSection);
+
+      const claimSection = el("section", null, { className: "section" });
+      claimSection.append(el("div", null, { className: "section-head" }));
+      claimSection.firstChild.append(el("h3", "Cardholder claim"));
+      const claim = el("div", null, { className: "claim" });
+      claim.append(el("div", "CUSTOMER STATEMENT", { className: "claim-label" }), el("p", d.cardholder_claim));
+      claimSection.append(claim);
+      box.append(claimSection);
+
+      if (view.submission) {
+        const submitted = el("div", null, { className: "notice notice-info" });
+        submitted.textContent = `${view.submission.submission}: ${view.submission.decision} sent.`;
+        box.append(submitted);
+      }
+
+      if (draft) {
+        const recSection = el("section", null, { className: "section" });
+        recSection.append(el("div", null, { className: "section-head" }));
+        recSection.firstChild.append(el("h3", "AI analysis"));
+        const rec = el("div", null, { className: "recommendation" });
+        const recTop = el("div", null, { className: "recommendation-top" });
+        const recHeading = el("div");
+        recHeading.append(el("div", "COPILOT RECOMMENDATION", { className: "recommendation-label" }),
+          el("div", humanize(draft.decision), { className: "decision" }));
+        recTop.append(recHeading, statusPill(draft.decision));
+        rec.append(recTop, el("p", draft.rationale));
+        recSection.append(rec);
+        box.append(recSection);
+
+        const reviewGrid = el("div", null, { className: "subgrid section" });
+        const missingCard = el("div", null, { className: "info-card" });
+        missingCard.append(el("h4", `Missing information · ${(draft.missing || []).length}`));
+        if (draft.missing && draft.missing.length) {
+          const ul = el("ul");
+          draft.missing.forEach(item => ul.append(el("li", item)));
+          missingCard.append(ul);
+        } else {
+          missingCard.append(el("p", "No missing information reported.", { className: "muted" }));
+        }
+        const issueCard = el("div", null, { className: "info-card" });
+        issueCard.append(el("h4", `Open issues · ${(view.issues || []).length}`));
+        if (view.issues && view.issues.length) {
+          const issueList = el("div", null, { className: "issue-list" });
+          view.issues.forEach(issue => issueList.append(el("div", issue.message, { className: "issue" })));
+          issueCard.append(issueList);
+        } else {
+          issueCard.append(el("p", "No open issues reported.", { className: "muted" }));
+        }
+        reviewGrid.append(missingCard, issueCard);
+        box.append(reviewGrid);
+
+        if (view.submit_error) box.append(el("div", `Sending failed: ${view.submit_error}`, { className: "notice notice-error section" }));
+
+        const letterSection = el("section", null, { className: "section" });
+        const letterHead = el("div", null, { className: "section-head" });
+        letterHead.append(el("h3", "Dispute response letter"), el("span", "AI-generated draft", { className: "section-hint" }));
+        letterSection.append(letterHead, el("div", view.letter, { className: "letter" }));
+        box.append(letterSection);
+
+        const evidenceSection = el("section", null, { className: "section" });
+        const evidenceHead = el("div", null, { className: "section-head" });
+        evidenceHead.append(el("h3", "Evidence & playbook"), el("span", `${(view.evidence || []).length} evidence · ${(view.playbook || []).length} references`, { className: "section-hint" }));
+        evidenceSection.append(evidenceHead);
+        appendJsonDetails(evidenceSection, `Evidence details (${(view.evidence || []).length})`, view.evidence || []);
+        appendJsonDetails(evidenceSection, `Playbook references (${(view.playbook || []).length})`, (view.playbook || []).map(p => p.source_id));
+        box.append(evidenceSection);
+      }
+
+      const actions = el("div", null, { className: "actions" });
+      const add = (label, off, cls, action) => {
+        const button = el("button", label, {
+          type: "button",
+          disabled: off,
+          className: `btn ${cls || ""}`.trim(),
+          onclick: () => run(label, async () => {
+            show(await action());
+            await loadList();
+          })
+        });
+        button.dataset.off = off ? "1" : "0";
+        actions.append(button);
+      };
+
+      if (view.status === "awaiting_review") {
+        const reviewBox = el("div", null, { className: "review-box section" });
+        const comment = el("textarea", "", { placeholder: "Add guidance for the writer when requesting changes…", "aria-label": "Review comment" });
+        reviewBox.append(el("label", "Review comment"), comment);
+        box.append(reviewBox);
+        const review = (action) => post(`${path}/review`, { run_id: view.run_id, action, comment: comment.value });
+        add("Approve and send", !view.can_approve, "btn-primary", () => review("approve"));
+        add("Ask for changes", false, "", () => review("revise"));
+        add("Dismiss", false, "btn-danger", () => review("dismiss"));
+      }
+
+      if (view.status !== "submitted") {
+        add(view.status === "new" ? "Run AI analysis" : "Analyze again", false, "btn-primary", () => post(`${path}/analyze`));
+        const label = el("label", null, { className: "upload-label" });
+        label.append(el("span", "＋ Add evidence document"));
+        const file = el("input", null, { type: "file", accept: ".pdf,.png,.jpg,.jpeg", "aria-label": "Add a document" });
+        file.onchange = () => {
+          if (!file.files || !file.files[0]) return;
+          run("Uploading document", async () => {
+            const body = new FormData();
+            body.append("file", file.files[0]);
+            const record = await call(`${path}/documents`, { method: "POST", body });
+            show(view);
+            showNotice(`Added ${humanize(record.document_type)}${record.matches_order ? "" : " (for another order)"}. Run the analysis to use it.`);
+          });
+        };
+        label.append(file);
+        actions.append(label);
+      }
+      box.append(actions);
+    }
+
+    $("load").onclick = () => run("Loading disputes", async () => {
+      await loadList();
+      current = null;
+      $("case").replaceChildren();
+      const empty = el("div", null, { className: "empty" });
+      const inner = el("div");
+      inner.append(el("div", "✓", { className: "empty-icon" }),
+        el("strong", "Disputes loaded", { style: "display:block;color:var(--ink);font-size:15px" }),
+        el("p", "Choose a dispute from the list to review its details.", { className: "muted" }));
+      empty.append(inner);
+      $("case").append(empty);
+      renderList();
+    });
+
+    $("search").addEventListener("input", renderList);
+  </script>
 </body>
 </html>
