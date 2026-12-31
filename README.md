@@ -57,18 +57,23 @@ Grafana is on port 3000, Prometheus on 9090 and Jaeger on 16686.
 
 ### Follow a run in the logs
 
-Set `LOG_LEVEL=DEBUG` in `.env`, run the `up` command again, then:
+Every line carries `layer`, `request_id`, `tenant`, `user` and, during a run, `dispute_id` and
+`run_id`. The API passes its request id to the MCP server, so one id follows a request through both
+processes.
+
+| `LOG_LEVEL` | What you see | Use |
+| --- | --- | --- |
+| `INFO` (default) | One `request_finished` line per request (endpoint, status, ms), then the milestones of each run: `analysis_started`, `graph_step_done`, `mcp_call` / `tool_served`, `draft_verified`, `review_received`, `submit_approved`, `run_finished` | Production tracing |
+| `DEBUG` | Also every layer a request passes: `api` → `service` → `redis` (limits, lock) → `repository` → `db` (each SQL statement and its time) → `graph` (routing decisions) → `llm` (time, tokens, stop reason) → `mcp-client` → `mcp-server` | Local debugging |
+
+Set `LOG_LEVEL=DEBUG` and `LOG_FORMAT=console` in `.env`, run the `up` command again, then:
 
 ```bash
 docker compose logs -f api mcp
 ```
 
-Each step of a run is one JSON line, tagged with `request_id`, `dispute_id` and `run_id`:
-`analysis_started`, `investigate_replied` (which tools the model asked for), `mcp_call` and
-`records_loaded`, `route_after_investigate`, `draft_returned`, `draft_verified` (with any issues),
-`route_after_verify`, `graph_paused_for_review`, and after a review `review_resumed` and
-`submit_approved` on the MCP server. The logs hold ids, counts and decisions, never letter text,
-card numbers or tokens. Local models are slow, so raise `RUN_TIMEOUT_SECONDS` (default 300) for them.
+Logs hold ids, counts, timings and decisions. They never hold SQL values, prompts, letter text, card
+numbers or tokens. Local models are slow, so raise `RUN_TIMEOUT_SECONDS` (default 300) for them.
 
 ## How it works
 

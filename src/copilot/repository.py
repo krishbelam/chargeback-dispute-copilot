@@ -9,6 +9,7 @@ from typing import Any
 from psycopg.types.json import Jsonb
 
 from copilot.db import Pool
+from copilot.telemetry import traced
 
 
 class NotFound(Exception):
@@ -33,11 +34,13 @@ async def _rows(pool: Pool, sql: str, params: dict[str, Any]) -> list[dict[str, 
         return [dict(r) for r in await (await conn.execute(sql, params)).fetchall()]
 
 
+@traced("repository")
 async def list_disputes(pool: Pool, tenant: str) -> list[dict[str, Any]]:
     sql = _DISPUTE + " ORDER BY s.decision IS NOT NULL, d.respond_by, d.id LIMIT 200"
     return await _rows(pool, sql, {"tenant": tenant})
 
 
+@traced("repository")
 async def get_dispute(pool: Pool, tenant: str, dispute_id: str) -> dict[str, Any]:
     rows = await _rows(pool, _DISPUTE + " AND d.id = %(id)s", {"tenant": tenant, "id": dispute_id})
     if not rows:
@@ -45,6 +48,7 @@ async def get_dispute(pool: Pool, tenant: str, dispute_id: str) -> dict[str, Any
     return rows[0]
 
 
+@traced("repository")
 async def get_records(
     pool: Pool, tenant: str, dispute_id: str, kinds: list[str]
 ) -> list[dict[str, Any]]:
@@ -60,6 +64,7 @@ async def get_records(
     return [{"id": r["id"], "kind": r["kind"], **r["data"]} for r in rows]
 
 
+@traced("repository")
 async def add_record(
     pool: Pool, tenant: str, order_id: str, record_id: str, kind: str, data: dict[str, Any]
 ) -> None:
@@ -71,6 +76,7 @@ async def add_record(
         )
 
 
+@traced("repository")
 async def submit(
     pool: Pool,
     tenant: str,

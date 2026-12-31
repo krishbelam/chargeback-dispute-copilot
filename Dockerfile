@@ -16,4 +16,4 @@ COPY playbooks ./playbooks
 USER 10001
 EXPOSE 8000
 # The same image runs the API and the MCP server; Compose and Kubernetes override CMD.
-CMD ["uvicorn", "copilot.api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "30"]
+CMD ["uvicorn", "copilot.api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "30", "--no-access-log"]

@@ -34,7 +34,7 @@ from copilot.llm import case_block
 from copilot.security import Principal
 from copilot.telemetry import DRAFT_ISSUES
 
-log = structlog.get_logger()
+log = structlog.get_logger(layer="graph")
 # After the limit the model may ask this many more times. Those calls are refused.
 _GRACE_CALLS = 8
 
@@ -186,11 +186,8 @@ def build_graph(
             )
         for issue in issues:
             DRAFT_ISSUES.labels(issue.code).inc()
-        log.debug(
-            "draft_verified",
-            passed=not issues,
-            issues=[f"{i.code}: {i.message}" for i in issues],
-        )
+        log.info("draft_verified", passed=not issues, issues=sorted({i.code for i in issues}))
+        log.debug("draft_issues", issues=[f"{i.code}: {i.message}" for i in issues])
         found: dict[str, Any] = {"issues": [i.model_dump() for i in issues]}
         if "first_draft_issues" not in state:
             found["first_draft_issues"] = len(issues)
@@ -237,7 +234,8 @@ def build_graph(
         text, ok = await gateway.call(
             principal, state["dispute"]["id"], SUBMIT, args, approved_by=state["action"]["by"]
         )
-        log.debug("submit_finished", ok=ok, result=text[:200])
+        log.info("submit_finished", ok=ok)
+        log.debug("submit_result", result=text[:200])
         return {"submission": {"result": text}} if ok else {"submit_error": text}
 
     def after_submit(state: CaseState) -> str:

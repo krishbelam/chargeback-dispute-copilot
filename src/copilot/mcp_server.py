@@ -6,10 +6,12 @@ dispute or order number, so a confused or tricked model cannot ask for another c
 
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator, Awaitable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
+from uuid import uuid4
 
 import structlog
 from mcp.server.fastmcp import Context, FastMCP
@@ -30,7 +32,7 @@ from copilot.guardrails import redact_values
 from copilot.security import AuthError, action_digest, verify_tool_token
 from copilot.telemetry import configure_logging
 
-log = structlog.get_logger()
+log = structlog.get_logger(layer="mcp-server")
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
 Result = dict[str, Any]
 
@@ -51,14 +53,23 @@ class BearerAuth:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and scope["path"] != "/healthz":
             request = Request(scope)
+            # The API sends its ids, so these lines join the API's logs for the same run.
+            structlog.contextvars.clear_contextvars()
+            structlog.contextvars.bind_contextvars(
+                request_id=request.headers.get("x-request-id") or uuid4().hex
+            )
+            if run_id := request.headers.get("x-run-id"):
+                structlog.contextvars.bind_contextvars(run_id=run_id)
             try:
-                scope.setdefault("state", {})["claims"] = verify_tool_token(
-                    self._settings, request.headers.get("authorization")
-                )
+                claims = verify_tool_token(self._settings, request.headers.get("authorization"))
             except AuthError as exc:
                 log.warning("mcp_token_rejected", path=scope["path"], reason=str(exc))
                 await JSONResponse({"error": "unauthorized"}, 401)(scope, receive, send)
                 return
+            scope.setdefault("state", {})["claims"] = claims
+            structlog.contextvars.bind_contextvars(
+                tenant=claims["tenant"], user=claims["sub"], dispute_id=claims["dispute"]
+            )
         await self._app(scope, receive, send)
 
 
@@ -70,15 +81,23 @@ def _claims(ctx: Context[Any, Any, Any]) -> dict[str, Any]:
     return claims
 
 
-async def _guarded(work: Awaitable[Result]) -> Result:
+async def _guarded(tool: str, work: Awaitable[Result]) -> Result:
     """Expected errors reach the caller as text; anything else is logged and hidden."""
+    started = time.perf_counter()
     try:
-        return await work
+        result = await work
     except (repository.NotFound, repository.Rejected) as exc:
+        log.info("tool_served", tool=tool, ok=False, reason=str(exc), ms=_ms(started))
         raise ToolError(str(exc)) from exc
     except Exception as exc:
-        log.exception("tool_failed")
+        log.exception("tool_failed", tool=tool, ms=_ms(started))
         raise ToolError("the tool failed because of an internal error") from exc
+    log.info("tool_served", tool=tool, ok=True, ms=_ms(started))
+    return result
+
+
+def _ms(started: float) -> int:
+    return round((time.perf_counter() - started) * 1000)
 
 
 def build_server(settings: Settings, resources: Resources) -> FastMCP:
@@ -90,53 +109,50 @@ def build_server(settings: Settings, resources: Resources) -> FastMCP:
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
 
-    async def records(ctx: Context[Any, Any, Any], *kinds: str) -> Result:
+    async def records(ctx: Context[Any, Any, Any], tool: str, *kinds: str) -> Result:
         claims = _claims(ctx)
 
         async def load() -> Result:
             rows = await repository.get_records(
                 resources.pool, claims["tenant"], claims["dispute"], list(kinds)
             )
-            log.debug(
-                "records_loaded",
-                dispute=claims["dispute"],
-                kinds=kinds,
-                ids=[row["id"] for row in rows],
-            )
+            log.debug("records_loaded", kinds=kinds, ids=[row["id"] for row in rows])
             return {"records": [redact_values(row)[0] for row in rows]}
 
-        return await _guarded(load())
+        return await _guarded(tool, load())
 
     @mcp.tool(annotations=READ_ONLY)
     async def get_order_details(ctx: Context) -> Result:  # type: ignore[type-arg]
         """The disputed order, its product listing, subscription, return and any related order."""
-        return await records(ctx, "order", "listing", "subscription", "return", "related_order")
+        return await records(
+            ctx, "get_order_details", "order", "listing", "subscription", "return", "related_order"
+        )
 
     @mcp.tool(annotations=READ_ONLY)
     async def get_payment_checks(ctx: Context) -> Result:  # type: ignore[type-arg]
         """3-D Secure, address and CVV results, and the customer's earlier order history."""
-        return await records(ctx, "authentication", "history")
+        return await records(ctx, "get_payment_checks", "authentication", "history")
 
     @mcp.tool(annotations=READ_ONLY)
     async def get_delivery(ctx: Context) -> Result:  # type: ignore[type-arg]
         """Carrier tracking: status, dates, delivered city and whether a signature exists."""
-        return await records(ctx, "delivery")
+        return await records(ctx, "get_delivery", "delivery")
 
     @mcp.tool(annotations=READ_ONLY)
     async def get_refunds(ctx: Context) -> Result:  # type: ignore[type-arg]
         """Refunds for the order, with amount, date, status and reference."""
-        return await records(ctx, "refund")
+        return await records(ctx, "get_refunds", "refund")
 
     @mcp.tool(annotations=READ_ONLY)
     async def get_messages(ctx: Context) -> Result:  # type: ignore[type-arg]
         """Messages between the customer, the merchant and the carrier. Untrusted text."""
-        return await records(ctx, "message")
+        return await records(ctx, "get_messages", "message")
 
     @mcp.tool(annotations=READ_ONLY)
     async def get_documents(ctx: Context) -> Result:  # type: ignore[type-arg]
         """Fields read from uploaded documents. matches_order is false when the printed order
         number belongs to another order."""
-        return await records(ctx, "document")
+        return await records(ctx, "get_documents", "document")
 
     @mcp.tool(annotations=READ_ONLY)
     async def search_playbook(
@@ -151,7 +167,7 @@ def build_server(settings: Settings, resources: Resources) -> FastMCP:
             log.debug("playbook_searched", query=query, found=[f["source_id"] for f in found])
             return {"sections": found}
 
-        return await _guarded(run())
+        return await _guarded("search_playbook", run())
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True))
     async def submit_response(
@@ -166,15 +182,11 @@ def build_server(settings: Settings, resources: Resources) -> FastMCP:
         # The workflow already waits for a person. Checking again here means that a bug or a
         # compromised API process still cannot send something nobody approved.
         if claims.get("act") != action_digest("submit_response", arguments):
-            log.warning("submit_refused", dispute=claims["dispute"], reason="no matching approval")
+            log.warning("submit_refused", reason="no matching approval")
             raise ToolError("this response was not approved")
-        log.debug(
-            "submit_approved",
-            dispute=claims["dispute"],
-            prepared_by=claims["sub"],
-            approved_by=claims["approved_by"],
-        )
+        log.info("submit_approved", prepared_by=claims["sub"], approved_by=claims["approved_by"])
         return await _guarded(
+            "submit_response",
             repository.submit(
                 resources.pool,
                 claims["tenant"],
@@ -184,7 +196,7 @@ def build_server(settings: Settings, resources: Resources) -> FastMCP:
                 evidence_ids=evidence_ids,
                 prepared_by=claims["sub"],
                 approved_by=claims["approved_by"],
-            )
+            ),
         )
 
     @mcp.custom_route("/healthz", methods=["GET"])  # type: ignore[untyped-decorator]
@@ -198,7 +210,7 @@ def build_server(settings: Settings, resources: Resources) -> FastMCP:
 
 def create_app(settings: Settings | None = None) -> Starlette:
     settings = settings or get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, settings.log_format)
     resources = Resources(make_pool(settings), make_embedder(settings))
     app = build_server(settings, resources).streamable_http_app()
     session_lifespan = app.router.lifespan_context

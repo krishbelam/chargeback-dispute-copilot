@@ -26,7 +26,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     environment: Literal["dev", "test", "production"] = "dev"
-    log_level: str = "INFO"  # DEBUG logs each workflow step, tool call and routing decision
+    # INFO: one line per request plus the milestones of each run, for production.
+    # DEBUG: also every layer a request passes through, each query, model and tool call.
+    log_level: str = "INFO"
+    log_format: Literal["json", "console"] = "json"
 
     database_url: SecretStr = SecretStr("postgresql://copilot:copilot@localhost:5432/copilot")
     redis_url: str = "redis://localhost:6379/0"

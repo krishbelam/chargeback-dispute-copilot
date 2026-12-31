@@ -28,7 +28,8 @@ from copilot.security import AuthError, Principal, authenticate
 from copilot.service import CopilotService, Event, WrongState
 from copilot.telemetry import configure_logging, configure_tracing
 
-log = structlog.get_logger()
+log = structlog.get_logger(layer="api")
+QUIET_PATHS = {"/healthz", "/readyz", "/metrics", "/"}
 
 
 class ReviewRequest(BaseModel):
@@ -72,13 +73,19 @@ class Case(BaseModel):
     stats: dict[str, int | None] = {}
 
 
-def current_principal(
+async def current_principal(
     request: Request, x_api_key: Annotated[str | None, Header()] = None
 ) -> Principal:
+    # async, so the bound user and tenant stay in this request's logging context
     try:
-        return authenticate(x_api_key, request.app.state.service.settings.api_keys)
+        principal = authenticate(x_api_key, request.app.state.service.settings.api_keys)
     except AuthError as exc:
+        log.info("auth_failed")
         raise HTTPException(401, "invalid API key") from exc
+    structlog.contextvars.bind_contextvars(tenant=principal.tenant, user=principal.user)
+    request.state.principal = principal
+    log.debug("auth_ok", role=principal.role)
+    return principal
 
 
 def current_service(request: Request) -> CopilotService:
@@ -100,7 +107,7 @@ def _sse(event: Event) -> str:
 
 def create_app(settings: Settings | None = None, llm: BaseChatModel | None = None) -> FastAPI:
     settings = settings or get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, settings.log_format)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -123,10 +130,18 @@ def create_app(settings: Settings | None = None, llm: BaseChatModel | None = Non
         started = time.perf_counter()
         log.debug("request_started", method=request.method, path=request.url.path)
         response: Response = await call_next(request)
-        log.debug(
+        route = request.scope.get("route")
+        principal = getattr(request.state, "principal", None)
+        # Probes and scrapes arrive every few seconds; they would bury the real traffic.
+        quiet = request.url.path in QUIET_PATHS
+        (log.debug if quiet else log.info)(
             "request_finished",
+            method=request.method,
+            path=request.url.path,
+            endpoint=getattr(route, "name", None),
             status=response.status_code,
             ms=round((time.perf_counter() - started) * 1000),
+            **({"tenant": principal.tenant, "user": principal.user} if principal else {}),
         )
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -134,7 +149,7 @@ def create_app(settings: Settings | None = None, llm: BaseChatModel | None = Non
         return response
 
     def error(status: int, detail: str, headers: dict[str, str] | None = None) -> JSONResponse:
-        log.debug("request_rejected", status=status, reason=detail)
+        log.info("request_rejected", status=status, reason=detail)
         return JSONResponse({"detail": detail}, status, headers)
 
     @app.exception_handler(LimitExceeded)

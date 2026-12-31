@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from pathlib import Path
 from typing import Any
 
 import structlog
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from pgvector.psycopg import register_vector_async
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, AsyncCursor
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from copilot.config import Settings, get_settings
 
-log = structlog.get_logger()
+log = structlog.get_logger(layer="db")
 Pool = AsyncConnectionPool[AsyncConnection[DictRow]]
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
 _MIGRATION_LOCK = 7_203_114
@@ -23,6 +24,28 @@ _MIGRATION_LOCK = 7_203_114
 
 async def _configure(conn: AsyncConnection[Any]) -> None:
     await register_vector_async(conn)
+
+
+class LoggedCursor(AsyncCursor[Any]):
+    """Logs every statement at DEBUG: the SQL with placeholders, never the values."""
+
+    async def execute(self, query: Any, params: Any = None, **kwargs: Any) -> Any:
+        started, error = time.perf_counter(), None
+        try:
+            return await super().execute(query, params, **kwargs)
+        except Exception as exc:
+            error = type(exc).__name__
+            raise
+        finally:
+            text = query if isinstance(query, str) else type(query).__name__
+            if text:  # the pool's health check sends an empty statement
+                log.debug(
+                    "db_query",
+                    sql=" ".join(text.split())[:120],
+                    rows=self.rowcount,
+                    ms=round((time.perf_counter() - started) * 1000, 1),
+                    **({"error": error} if error else {}),
+                )
 
 
 def make_pool(settings: Settings, *, vector: bool = True, max_size: int = 10) -> Pool:
@@ -35,7 +58,12 @@ def make_pool(settings: Settings, *, vector: bool = True, max_size: int = 10) ->
         timeout=10,
         configure=_configure if vector else None,
         check=AsyncConnectionPool.check_connection,
-        kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0},
+        kwargs={
+            "autocommit": True,
+            "row_factory": dict_row,
+            "prepare_threshold": 0,
+            "cursor_factory": LoggedCursor,
+        },
     )
 
 

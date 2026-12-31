@@ -15,6 +15,7 @@ from langchain_core.runnables import Runnable, RunnableLambda
 
 from copilot.config import Settings
 from copilot.domain import CORE_EVIDENCE, Claim, Draft
+from copilot.telemetry import LlmLogger
 
 
 def make_llm(settings: Settings) -> BaseChatModel:
@@ -29,8 +30,9 @@ def make_llm(settings: Settings) -> BaseChatModel:
             max_tokens=settings.llm_max_tokens,
             request_timeout=settings.llm_timeout_seconds,
             max_retries=2,
+            callbacks=[LlmLogger()],
         )
-    return ChecklistModel()
+    return ChecklistModel(callbacks=[LlmLogger()])
 
 
 def _anthropic(settings: Settings) -> BaseChatModel:
@@ -55,6 +57,7 @@ def _anthropic(settings: Settings) -> BaseChatModel:
         stop=None,
         betas=betas,
         model_kwargs=extra,
+        callbacks=[LlmLogger()],
     )
 
 

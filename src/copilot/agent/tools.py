@@ -14,7 +14,7 @@ from copilot.config import Settings
 from copilot.security import Principal, action_digest, mint_tool_token
 from copilot.telemetry import TOOL_CALLS
 
-log = structlog.get_logger()
+log = structlog.get_logger(layer="mcp-client")
 SUBMIT = "submit_response"
 
 
@@ -68,7 +68,7 @@ class ToolGateway:
             log.exception("mcp_call_failed", tool=name)
             text, succeeded = "the tool service is unavailable", False
         TOOL_CALLS.labels(name, "ok" if succeeded else "error").inc()
-        log.debug(
+        log.info(
             "mcp_call",
             tool=name,
             ok=succeeded,
@@ -83,10 +83,17 @@ class ToolGateway:
                 "disputes": {
                     "transport": "streamable_http",
                     "url": self._settings.mcp_url,
-                    "headers": {"Authorization": f"Bearer {token}"},
+                    "headers": {"Authorization": f"Bearer {token}", **_trace_headers()},
                 }
             }
         )
+
+
+def _trace_headers() -> dict[str, str]:
+    """Pass the request and run ids on, so MCP server logs join the same flow."""
+    context = structlog.contextvars.get_contextvars()
+    names = {"request_id": "X-Request-ID", "run_id": "X-Run-ID"}
+    return {header: str(context[key]) for key, header in names.items() if key in context}
 
 
 def parse_result(text: str) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:

@@ -13,7 +13,7 @@ from redis.exceptions import LockError
 from copilot.config import Settings
 from copilot.security import Principal
 
-log = structlog.get_logger()
+log = structlog.get_logger(layer="redis")
 
 
 class LimitExceeded(Exception):
@@ -38,10 +38,13 @@ class Limits:
             pipe.incr(key)
             pipe.expire(key, 120)
             count, _ = await pipe.execute()
-        if count > self._settings.rate_limit_per_minute:
-            raise LimitExceeded("rate limit exceeded", 60 - now % 60)
         used = int(await self._redis.get(self._budget_key(principal.tenant, now)) or 0)
+        log.debug("limits_checked", requests_this_minute=count, tokens_today=used)
+        if count > self._settings.rate_limit_per_minute:
+            log.info("limit_exceeded", limit="rate", requests_this_minute=count)
+            raise LimitExceeded("rate limit exceeded", 60 - now % 60)
         if used >= self._settings.tenant_daily_token_budget:
+            log.info("limit_exceeded", limit="daily_tokens", tokens_today=used)
             raise LimitExceeded("daily token budget exceeded", 86_400 - now % 86_400)
 
     async def record_tokens(self, tenant: str, tokens: int) -> None:
@@ -52,6 +55,7 @@ class Limits:
             pipe.incrby(key, tokens)
             pipe.expire(key, 2 * 86_400)
             await pipe.execute()
+        log.debug("tokens_recorded", tenant=tenant, tokens=tokens)
 
     @asynccontextmanager
     async def dispute_lock(self, tenant: str, dispute_id: str) -> AsyncIterator[None]:
@@ -60,7 +64,7 @@ class Limits:
         timeout = self._settings.run_timeout_seconds + 30
         lock = self._redis.lock(f"lock:dispute:{tenant}:{dispute_id}", timeout=timeout)
         if not await lock.acquire(blocking=False):
-            log.debug("dispute_busy", dispute_id=dispute_id)
+            log.info("dispute_busy", dispute_id=dispute_id)
             raise DisputeBusy
         log.debug("dispute_locked", dispute_id=dispute_id, timeout=timeout)
         try:
@@ -68,8 +72,10 @@ class Limits:
         finally:
             try:
                 await lock.release()
+                log.debug("dispute_unlocked", dispute_id=dispute_id)
             except LockError:
-                pass  # it expired; another request may own it now
+                # It expired; another request may own it now.
+                log.warning("dispute_lock_expired", dispute_id=dispute_id)
 
     @staticmethod
     def _budget_key(tenant: str, now: int) -> str:

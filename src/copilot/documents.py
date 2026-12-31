@@ -15,9 +15,9 @@ from pydantic import BaseModel, Field
 
 from copilot.config import Settings
 from copilot.guardrails import redact_values
-from copilot.telemetry import REDACTIONS
+from copilot.telemetry import REDACTIONS, traced
 
-log = structlog.get_logger()
+log = structlog.get_logger(layer="documents")
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PAGES = 10
 _SIGNATURES = {
@@ -71,6 +71,7 @@ def pdf_text(content: bytes) -> str:
         raise BadDocument("the PDF cannot be read") from exc
 
 
+@traced("documents")
 async def extract(settings: Settings, llm: BaseChatModel, content: bytes) -> dict[str, Any]:
     kind = media_type(content)
     text = await asyncio.to_thread(pdf_text, content) if kind == "application/pdf" else ""

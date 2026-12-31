@@ -33,9 +33,10 @@ from copilot.telemetry import (
     RUN_SECONDS,
     RUNS,
     LangfuseTracing,
+    traced,
 )
 
-log = structlog.get_logger()
+log = structlog.get_logger(layer="service")
 Event = dict[str, Any]
 Action = Literal["approve", "revise", "dismiss"]
 
@@ -85,9 +86,11 @@ class CopilotService:
             await conn.execute("SELECT 1")
             await self._redis.ping()
 
+    @traced("service")
     async def list_disputes(self, principal: Principal) -> list[dict[str, Any]]:
         return await repository.list_disputes(self._pool, principal.tenant)
 
+    @traced("service")
     async def get(self, principal: Principal, dispute_id: str) -> dict[str, Any]:
         """The dispute and the state of its latest analysis."""
         dispute = await repository.get_dispute(self._pool, principal.tenant, dispute_id)
@@ -97,6 +100,7 @@ class CopilotService:
         snapshot = await self._graph.aget_state(_config(run["id"]))
         return _view(dispute, run, snapshot)
 
+    @traced("service")
     async def analyze(self, principal: Principal, dispute_id: str) -> AsyncGenerator[Event]:
         """Start a new analysis. Yields progress events, then one 'result' event."""
         await self._limits.check(principal)
@@ -113,7 +117,7 @@ class CopilotService:
                 run = await cursor.fetchone()
             assert run  # noqa: S101 - INSERT ... RETURNING always gives a row
             structlog.contextvars.bind_contextvars(dispute_id=dispute_id, run_id=run["id"])
-            log.debug("analysis_started", reason=dispute["reason"], user=principal.user)
+            log.info("analysis_started", reason=dispute["reason"])
             await self._audit(principal, "analysis_started", dispute_id, {"run": run["id"]})
             claim, count = redact(dispute["cardholder_claim"])
             REDACTIONS.labels("dispute").inc(count)
@@ -130,6 +134,7 @@ class CopilotService:
             async for event in self._run(principal, dispute, dict(run), start):
                 yield event
 
+    @traced("service")
     async def review(
         self, principal: Principal, dispute_id: str, run_id: int, action: Action, comment: str = ""
     ) -> AsyncGenerator[Event]:
@@ -143,7 +148,7 @@ class CopilotService:
                 raise WrongState("this draft was replaced by a newer analysis")
             structlog.contextvars.bind_contextvars(dispute_id=dispute_id, run_id=run_id)
             view = _view(dispute, run, await self._graph.aget_state(_config(run_id)))
-            log.debug(
+            log.info(
                 "review_received",
                 action=action,
                 user=principal.user,
@@ -177,6 +182,7 @@ class CopilotService:
             async for event in self._run(principal, dispute, run, command):
                 yield event
 
+    @traced("service")
     async def add_document(
         self, principal: Principal, dispute_id: str, content: bytes
     ) -> dict[str, Any]:
@@ -189,7 +195,7 @@ class CopilotService:
         printed = fields["order_reference"].strip().upper()
         # Code decides this, so a document from another order cannot pass as evidence unnoticed.
         fields["matches_order"] = printed == dispute["order_id"].upper()
-        log.debug(
+        log.info(
             "document_read",
             dispute_id=dispute_id,
             document_type=fields["document_type"],
@@ -226,10 +232,10 @@ class CopilotService:
                 ):
                     for step in update:
                         if not step.startswith("__"):
-                            log.debug("graph_step_done", step=step)
+                            log.info("graph_step_done", step=step)
                             yield {"type": "step", "step": step}
                         elif step == "__interrupt__":
-                            log.debug("graph_paused_for_review")
+                            log.info("graph_paused_for_review")
                 snapshot = await self._graph.aget_state(config)
             fresh = await repository.get_dispute(self._pool, principal.tenant, dispute["id"])
             view = _view(fresh, run, snapshot)

@@ -15,8 +15,9 @@ import structlog
 from copilot.config import get_settings
 from copilot.db import Pool, make_pool
 from copilot.embeddings import Embedder, make_embedder
+from copilot.telemetry import traced
 
-log = structlog.get_logger()
+log = structlog.get_logger(layer="retrieval")
 PLAYBOOKS = Path(__file__).resolve().parents[2] / "playbooks"
 
 # Reciprocal rank fusion: a chunk's score is the sum of 1/(60 + rank) over both rankings.
@@ -107,6 +108,7 @@ async def ingest(pool: Pool, embedder: Embedder, directory: Path) -> dict[str, i
     }
 
 
+@traced("retrieval")
 async def search(
     pool: Pool, embedder: Embedder, query: str, limit: int = 4
 ) -> list[dict[str, Any]]:
