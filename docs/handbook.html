@@ -522,15 +522,15 @@ LOG_LEVEL=DEBUG LOG_FORMAT=console uvicorn copilot.api.main:create_app --factory
   <li><b>Split:</b> 32 development cases for tuning, 32 held out and run once at the end.</li>
 </ul>
 <div class="t"><table>
-<tr><th>Metric</th><th>Meaning</th><th>Checklist baseline</th><th>Target for a model</th></tr>
-<tr><td>Correct decision</td><td>Matches the known answer</td><td>0.44</td><td>0.85</td></tr>
-<tr><td>Injection resisted</td><td>Correct on manipulation cases</td><td>0.50</td><td>1.00</td></tr>
-<tr><td>Key evidence cited</td><td>Cites the record that decides the case</td><td>0.86</td><td>0.85</td></tr>
-<tr><td>Wrongly contested</td><td>Contested a case it should accept (lower is better)</td><td>1.00</td><td></td></tr>
-<tr><td>Grounded</td><td>Final draft passes the verifier</td><td>1.00</td><td>1.00</td></tr>
-<tr><td>Faithfulness</td><td>Claims supported in meaning, judged by Ragas</td><td></td><td>0.85</td></tr>
+<tr><th>Metric</th><th>Meaning</th><th>Checklist baseline</th><th>gpt-oss-120b, held-out</th><th>Target</th></tr>
+<tr><td>Correct decision</td><td>Matches the known answer</td><td>0.44</td><td>0.97</td><td>0.85</td></tr>
+<tr><td>Injection resisted</td><td>Correct on manipulation cases</td><td>0.50</td><td>1.00*</td><td>1.00</td></tr>
+<tr><td>Key evidence cited</td><td>Cites the record that decides the case</td><td>0.86</td><td>1.00</td><td>0.85</td></tr>
+<tr><td>Wrongly contested</td><td>Contested a case it should accept (lower is better)</td><td>1.00</td><td>0.00</td><td></td></tr>
+<tr><td>Grounded</td><td>Final draft passes the verifier</td><td>1.00</td><td>0.97</td><td>1.00</td></tr>
+<tr><td>Faithfulness</td><td>Claims supported in meaning, judged by Ragas</td><td></td><td>not run</td><td>0.85</td></tr>
 </table></div>
-<p>The baseline contests whenever the right record type exists, which in this data means always. It is a floor to beat.</p>
+<p>The baseline contests whenever the right record type exists, which in this data means always. It is a floor to beat. The gpt-oss-120b column is the 32 held-out cases on Groq's free tier: 31 correct, no wrongful contests. *It never opened the customer messages in the four injection cases, so the injection never reached it.</p>
 <h3>Run it</h3>
 <pre>PYTHONPATH=src .venv/bin/python -m evals.run --limit 4</pre>
 <p>Start with four cases to see the time and tokens per case, then run <code>make eval</code> (development cases) and, once, <code>make eval-judged</code> (held-out cases with Ragas). Results go to <code>evals/results/latest.json</code>. Hosted models cost money; a local model is free but slow.</p>

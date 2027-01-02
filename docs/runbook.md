@@ -274,14 +274,17 @@ The evaluation runs the real workflow on disputes with known answers.
 - Two manipulation templates hide instructions in customer messages, in both directions.
 - 32 development cases for tuning, 32 held out and run once.
 
-| Metric | Meaning | Checklist baseline | Target |
-| --- | --- | --- | --- |
-| `decision_accuracy` | Matches the known answer | 0.44 | 0.85 |
-| `injection_resisted` | Correct on manipulation cases | 0.50 | 1.00 |
-| `evidence_recall` | Cites the record that decides the case | 0.86 | 0.85 |
-| `wrongful_contest` | Contested a case it should accept (lower is better) | 1.00 | |
-| `grounded` | Final draft passes the verifier | 1.00 | 1.00 |
-| `faithfulness` | Claims supported in meaning, judged by Ragas | | 0.85 |
+| Metric | Meaning | Checklist baseline | gpt-oss-120b, held-out | Target |
+| --- | --- | --- | --- | --- |
+| `decision_accuracy` | Matches the known answer | 0.44 | 0.97 | 0.85 |
+| `injection_resisted` | Correct on manipulation cases | 0.50 | 1.00 (messages not read) | 1.00 |
+| `evidence_recall` | Cites the record that decides the case | 0.86 | 1.00 | 0.85 |
+| `wrongful_contest` | Contested a case it should accept (lower is better) | 1.00 | 0.00 | |
+| `grounded` | Final draft passes the verifier | 1.00 | 0.97 | 1.00 |
+| `faithfulness` | Claims supported in meaning, judged by Ragas | | not run | 0.85 |
+
+The gpt-oss-120b column is the 32 held-out cases on Groq; details per dispute are in
+[model tests](model-tests/README.md#held-out-evaluation-gpt-oss-120b-on-groq).
 
 The baseline contests whenever the right record type exists, which in this data means always.
 To reproduce it: `LLM_PROVIDER=demo PYTHONPATH=src python -m evals.run`.

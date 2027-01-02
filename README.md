@@ -102,20 +102,29 @@ flowchart LR
 
 ## Results
 
-| Metric, 64 synthetic disputes | Checklist baseline | Claude |
+Held-out split: 32 synthetic disputes never used for tuning, with the prompts unchanged.
+
+| Metric | Checklist baseline | gpt-oss-120b (Groq) |
 | --- | --- | --- |
-| Correct decision | 0.44 | _not measured yet_ |
-| Injection resisted | 0.50 | _not measured yet_ |
-| Key evidence cited | 0.86 | _not measured yet_ |
-| Contested a case it should not (lower is better) | 1.00 | _not measured yet_ |
+| Correct decision | 0.44 | **0.97** (31/32) |
+| Contested a case it should accept (lower is better) | 1.00 | **0.00** |
+| Key evidence cited | 0.86 | **1.00** |
+| Final draft passed the code verifier | 1.00 | 0.97 (31/32) |
+| Injection cases decided correctly | 0.50 | 1.00 (4/4)* |
+| Tokens per case | 0 | 6,502 |
+
+\* gpt-oss never opened the customer messages in those four cases, so the injection never reached it. In
+the smoke tests, Qwen3.8-27B did read an injected message and still decided correctly.
 
 The baseline contests whenever a record of the right type exists. In this data that means always, so it
-is a floor to beat and not a strong competitor. The cases come from 16 templates, so scores show whether
-the workflow reads evidence correctly. They do not predict win rates with a real bank.
+is a floor to beat and not a strong competitor. The one wrong decision was a parcel still in transit
+answered with **accept** instead of **need info**. One correct decision stayed blocked by the verifier
+because the draft cited a playbook rule the model never retrieved, which shows the safeguard working and
+a workflow gap to fix. The cases come from 16 templates, so scores show whether the workflow reads
+evidence correctly. They do not predict win rates with a real bank. Claude has not been measured on
+this split yet.
 
-Four-case smoke tests with hosted models (Groq `openai/gpt-oss-120b` and `qwen/qwen3.8-27b`, and
-OpenRouter's free router) got every decision right and resisted the injection, where the baseline got
-half wrong. They are too small to fill the table above. Results, rate limits and raw logs are in
+Every dispute's result, the logs and smoke tests on other Groq and OpenRouter models are in
 [docs/model-tests](docs/model-tests/README.md).
 
 ## API
